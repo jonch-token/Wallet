@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Address Check</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Address Check">
+<meta name="theme-color" content="#0d1321">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1321);--ink:light-dark(#0d1321,#f3f6fb);--soft:light-dark(#3d4a5f,#b8c3d6);--card:light-dark(#f1f4f9,#172036);--line:light-dark(#cfd6e2,#2c3a58);--navy:#0d1321;--yel:#ffd23f;--lime:#a3e635;--fs:18px}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--navy);color:#fff;padding:40px 24px 24px}
+.in{max-width:820px;margin:0 auto}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:1.3em;font-weight:800;display:flex;align-items:center;gap:10px}
+h2{margin:0 0 6px;font-size:1.2em}
+.dot{width:34px;height:34px;border-radius:50%;background:var(--navy);border:3px solid var(--lime);display:grid;place-items:center;color:var(--yel);font-size:11px;font-weight:800}
+.top a{color:#fff;font-weight:700}
+.sub{color:#c9d2e3;margin:8px 0 0}
+main{padding:24px}
+section{background:var(--card);border-radius:18px;padding:20px;margin-bottom:18px}
+button,select,input,textarea{font:inherit;font-size:max(16px,.9em)}
+button{min-height:48px;padding:8px 18px;border-radius:12px;border:2px solid transparent;font-weight:800;cursor:pointer;background:var(--yel);color:var(--navy)}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button.small{min-height:42px;padding:4px 12px;font-size:.85em}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:4px solid var(--lime);outline-offset:2px}
+label{font-weight:700;display:grid;gap:6px;margin-bottom:12px}
+input,select,textarea{min-height:48px;padding:8px 12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{font:600 .9em/1.4 ui-monospace,Menlo,monospace;resize:vertical;min-height:90px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.note{color:var(--soft);font-size:.85em}
+.mono{font:600 .85em/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;word-spacing:.35em}
+.result{margin-top:16px;border-radius:14px;padding:16px;border:3px solid var(--line)}
+.result h3{margin:0 0 6px;font-size:1.25em;display:flex;gap:10px;align-items:center}
+.result.ok{border-color:#22c55e;background:light-dark(#ecfdf3,#0f2a1c)}
+.result.warn{border-color:#f59e0b;background:light-dark(#fffbeb,#2d2410)}
+.result.bad{border-color:#ef4444;background:light-dark(#fef2f2,#2e1416)}
+.icon{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;font-size:24px;font-weight:800;color:#fff;flex:none}
+.ok .icon{background:#16a34a}.warn .icon{background:#d97706}.bad .icon{background:#dc2626}
+.cmp{display:grid;gap:4px;margin:10px 0}
+.cmp b{font-size:.8em;color:var(--soft)}
+mark{background:#dc2626;color:#fff;border-radius:3px;text-decoration:underline 2px;padding:0 1px}
+.entry{border-top:1px solid var(--line);padding:14px 0}
+.entry:first-child{border-top:0}
+.ename{font-weight:800}
+.badge{display:inline-block;padding:1px 10px;border-radius:99px;font-size:.75em;font-weight:800;margin-left:6px}
+.tested{background:#a3e635;color:#0d1321}.untested{background:#fb923c;color:#0d1321}
+ol.check{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.check li{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+ol.check li:first-child{border-top:0}
+ol.check input{width:28px;height:28px;min-height:0;flex:none;margin-top:2px;accent-color:#16a34a}
+ol.check label{display:block;font-weight:600;margin:0;cursor:pointer}
+ol.check strong{display:block}
+ol.check li.done label{opacity:.6}
+.progress{font-weight:800;margin:8px 0}
+.msg{min-height:1.4em;font-weight:700}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+ <div class="row">
+  <h1><span class="dot" aria-hidden="true">JCH</span> Address Check</h1>
+  <a href="./">← My JCH Wallet</a>
+ </div>
+ <p class="sub">Check every address against your own trusted directory before you send. Nothing here can send coins, and your directory is saved only on this device.</p>
+</div></div>
+
+<main><div class="in">
+
+<section aria-labelledby="h1c">
+ <h2 id="h1c">1. Check an address</h2>
+ <label>Who are you sending to?
+  <select id="who"></select>
+ </label>
+ <label>Paste the address you were given
+  <textarea id="given" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…"></textarea>
+ </label>
+ <div class="tools"><button id="checkbtn">Check</button><button class="ghost" id="clearbtn">Clear</button></div>
+ <div id="result" aria-live="polite"></div>
+</section>
+
+<section aria-labelledby="h2c">
+ <h2 id="h2c">2. Safe-send checklist</h2>
+ <p class="note">Tick each step as you go. Don't skip any step, even for small amounts.</p>
+ <p class="progress" id="prog" aria-live="polite"></p>
+ <ol class="check" id="steps"></ol>
+ <div class="tools" style="margin-top:12px"><button class="ghost" id="resetsteps">Start a new send</button></div>
+</section>
+
+<section aria-labelledby="h3c">
+ <h2 id="h3c">3. My trusted directory</h2>
+ <p class="note">Only add an address after you've confirmed it with the owner by a second route (a phone call, in person) or by a successful test send. Addresses are public, so they're safe to keep here. Never type a recovery phrase into this page.</p>
+ <div id="dir"></div>
+ <form id="addform" style="margin-top:16px;border-top:2px solid var(--line);padding-top:16px">
+  <h3 style="margin:0 0 10px">Add an address</h3>
+  <label>Name<input id="aname" placeholder="For example: My Tangem (SUI)" autocomplete="off"></label>
+  <label>Network<select id="anet"><option>Sui</option><option>Bitcoin</option><option>Ethereum</option><option>Solana</option><option>Other</option></select></label>
+  <label>Address<textarea id="aaddr" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…"></textarea></label>
+  <button type="submit">Save to directory</button>
+  <p class="msg" id="addmsg" aria-live="polite"></p>
+ </form>
+ <div class="tools" style="margin-top:8px">
+  <button class="ghost small" id="backup">Save a backup file</button>
+  <button class="ghost small" id="restorebtn">Load a backup file</button>
+  <input type="file" id="restore" accept=".json,application/json" hidden>
+ </div>
+</section>
+
+</div></main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'jch-address-book', SKEY = 'jch-safe-send-steps';
+let book = [];
+try { book = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(book)) book = []; } catch { book = []; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(book));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean = s => String(s || '').replace(/\s+/g, '');
+const group = s => s.match(/.{1,4}/g)?.join(' ') ?? '';
+const today = () => new Date().toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
+
+function formatNote(net, a) {
+  if (net === 'Sui' && !/^0x[0-9a-fA-F]{64}$/.test(a)) return 'A Sui address is normally 0x followed by 64 letters and numbers (66 characters). This one has ' + a.length + '. Please double-check it.';
+  if (net === 'Ethereum' && !/^0x[0-9a-fA-F]{40}$/.test(a)) return 'An Ethereum address is normally 0x followed by 40 letters and numbers (42 characters). This one has ' + a.length + '.';
+  return '';
+}
+
+// Show an address in groups of 4, marking characters that differ from the other address.
+function marked(a, b) {
+  const same = a.length === b.length;
+  let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  let s = 0; while (s < a.length - p && s < b.length - p && a[a.length-1-s] === b[b.length-1-s]) s++;
+  let out = '';
+  for (let i = 0; i < a.length; i++) {
+    if (i && i % 4 === 0) out += ' ';
+    const diff = same ? a[i] !== b[i] : (i >= p && i < a.length - s);
+    out += diff ? '<mark>' + esc(a[i]) + '</mark>' : esc(a[i]);
+  }
+  return out;
+}
+
+function compare(trusted, given, net) {
+  const a = trusted, b = given;
+  if (a === b) return {cls:'ok', icon:'✓', title:'Exact match', text:'Every one of the ' + a.length + ' characters is the same as your directory. Carry on with the checklist below.'};
+  if (a.toLowerCase() === b.toLowerCase()) {
+    if (net === 'Sui' || net === 'Ethereum') return {cls:'warn', icon:'!', title:'Same address, different capital letters', text:'For ' + net + ', capital and small letters mean the same thing, so this is the same address. To be extra safe, copy the address from your directory instead.'};
+    return {cls:'bad', icon:'✕', title:'Capital letters differ', text:'On ' + net + ' this may be a different address. Do not send. Copy the address from your directory instead.'};
+  }
+  if (a.length !== b.length) return {cls:'bad', icon:'✕', title:'Different length: do not send', text:'Your directory address has ' + a.length + ' characters, the pasted one has ' + b.length + '. A character is missing or extra. This can happen when only part of the address was copied. The differing part is marked in red.'};
+  let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++;
+  const startEnd = a.slice(0,6) === b.slice(0,6) && a.slice(-4) === b.slice(-4);
+  if (startEnd) return {cls:'bad', icon:'✕', title:'Look-alike address: do not send', text:'The start and the end match, but ' + n + ' characters in the middle are different. This is the classic "address poisoning" scam: a fake address made to look like yours, hoping you only check the first and last characters. Copy the address from your directory instead.'};
+  if (n <= 3) return {cls:'bad', icon:'✕', title:n + ' character' + (n>1?'s':'') + ' different: do not send', text:'Almost the same, but not quite. It could be a typing mistake or tampering. Coins sent to a wrong address cannot be recovered.'};
+  return {cls:'bad', icon:'✕', title:'Completely different address: do not send', text:n + ' of the ' + a.length + ' characters are different. This is not the address in your directory. If someone sent it to you, confirm with them by phone before doing anything. If you copied it on your device, your clipboard may have been changed by malware.'};
+}
+
+function renderWho() {
+  const cur = $('who').value;
+  $('who').innerHTML = '<option value="">Not sure: search my whole directory</option>' + book.map((e,i) => `<option value="${i}">${esc(e.name)} (${esc(e.net)})</option>`).join('');
+  if (cur !== '' && book[+cur]) $('who').value = cur;
+}
+
+function check() {
+  const raw = $('given').value, g = clean(raw);
+  const out = $('result');
+  if (!g) { out.innerHTML = '<p class="msg">Paste an address first.</p>'; return; }
+  const trimmed = raw.trim() !== g ? '<p class="note">We removed spaces or line breaks from your paste before checking.</p>' : '';
+  const box = (r, cmp, extra='') => `<div class="result ${r.cls}"><h3><span class="icon" aria-hidden="true">${r.icon}</span>${esc(r.title)}</h3><p style="margin:0">${esc(r.text)}</p>${cmp}${extra}${trimmed}</div>`;
+  const sel = $('who').value;
+  if (sel === '') {
+    const hit = book.findIndex(e => e.addr === g || ((e.net==='Sui'||e.net==='Ethereum') && e.addr.toLowerCase() === g.toLowerCase()));
+    if (hit >= 0) { const e = book[hit]; out.innerHTML = box({cls:'ok', icon:'✓', title:'Found: ' + e.name, text:'This exact address is in your directory as "' + e.name + '" (' + e.net + ')' + (e.tested ? ', test send done on ' + e.tested + '.' : '. It has not been marked as tested yet.')}, ''); return; }
+    const look = book.find(e => e.addr.length === g.length && e.addr.slice(0,6) === g.slice(0,6) && e.addr.slice(-4) === g.slice(-4));
+    if (look) { out.innerHTML = box({cls:'bad', icon:'✕', title:'Look-alike of "' + look.name + '": do not send', text:'It starts and ends like your "' + look.name + '" address, but the middle is different. This is the classic address-poisoning scam.'}, `<div class="cmp"><b>Your directory</b><span class="mono">${marked(look.addr, g)}</span><b>Pasted</b><span class="mono">${marked(g, look.addr)}</span></div>`); return; }
+    out.innerHTML = box({cls:'warn', icon:'?', title:'Not in your directory', text:'This address is not in your directory. If it is new, confirm it with the owner by phone or in person, add it below, and do a small test send first.'}, `<div class="cmp"><span class="mono">${esc(group(g))}</span></div>`);
+    return;
+  }
+  const e = book[+sel];
+  const r = compare(e.addr, g, e.net);
+  let extra = '';
+  if (r.cls !== 'ok') {
+    const other = book.find((o,i) => i !== +sel && o.addr === g);
+    if (other) extra = `<p style="margin:8px 0 0"><strong>Note:</strong> the pasted address belongs to "${esc(other.name)}" in your directory. Did you pick the wrong name?</p>`;
+  }
+  const cmp = r.cls === 'ok'
+    ? `<div class="cmp"><span class="mono">${esc(group(g))}</span></div>`
+    : `<div class="cmp"><b>Your directory: ${esc(e.name)}</b><span class="mono">${marked(e.addr, g)}</span><b>Pasted</b><span class="mono">${marked(g, e.addr)}</span></div>`;
+  out.innerHTML = box(r, cmp, extra);
+}
+
+function renderDir() {
+  const d = $('dir');
+  if (!book.length) { d.innerHTML = '<p class="note">Your directory is empty. Add your own wallets first (for example Slush, Tangem), then people you send to.</p>'; renderWho(); return; }
+  d.innerHTML = book.map((e,i) => `<div class="entry">
+    <div><span class="ename">${esc(e.name)}</span> <span class="note">${esc(e.net)}</span>${e.tested ? `<span class="badge tested">Tested ${esc(e.tested)}</span>` : '<span class="badge untested">Not tested yet</span>'}</div>
+    <div class="mono" style="margin:6px 0">${esc(group(e.addr))}</div>
+    <div class="tools">
+      <button class="small" data-copy="${i}">Copy</button>
+      <button class="ghost small" data-use="${i}">Check against this</button>
+      <button class="ghost small" data-test="${i}">${e.tested ? 'Update test date' : 'Mark test send done'}</button>
+      <button class="ghost small" data-del="${i}">Delete</button>
+    </div></div>`).join('');
+  renderWho();
+}
+
+$('dir').addEventListener('click', async ev => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.copy) {
+    const e = book[+b.dataset.copy];
+    try { await navigator.clipboard.writeText(e.addr); b.textContent = 'Copied ✓'; setTimeout(() => b.textContent = 'Copy', 1500); } catch { b.textContent = 'Copy failed'; }
+  } else if (b.dataset.use) {
+    $('who').value = b.dataset.use; $('given').focus(); $('who').scrollIntoView({behavior:'smooth', block:'center'});
+  } else if (b.dataset.test) {
+    book[+b.dataset.test].tested = today(); save(); renderDir();
+  } else if (b.dataset.del) {
+    const e = book[+b.dataset.del];
+    if (confirm('Delete "' + e.name + '" from your directory?')) { book.splice(+b.dataset.del, 1); save(); renderDir(); $('result').innerHTML = ''; }
+  }
+});
+
+$('addform').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const name = $('aname').value.trim(), net = $('anet').value, addr = clean($('aaddr').value);
+  const m = $('addmsg');
+  if (!name || !addr) { m.textContent = 'Please fill in a name and an address.'; return; }
+  const dup = book.find(e => e.addr.toLowerCase() === addr.toLowerCase());
+  if (dup) { m.textContent = 'This address is already in your directory as "' + dup.name + '".'; return; }
+  book.push({name, net, addr, added: today()}); save(); renderDir();
+  $('aname').value = ''; $('aaddr').value = '';
+  const warn = formatNote(net, addr);
+  m.textContent = 'Saved "' + name + '".' + (warn ? ' ' + warn : '');
+});
+
+$('checkbtn').onclick = check;
+$('clearbtn').onclick = () => { $('given').value = ''; $('result').innerHTML = ''; };
+
+$('backup').onclick = () => {
+  const blob = new Blob([JSON.stringify({type:'jch-address-book', saved:new Date().toISOString(), entries:book}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'address-directory.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('restorebtn').onclick = () => $('restore').click();
+$('restore').onchange = async () => {
+  const f = $('restore').files[0]; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const list = Array.isArray(j) ? j : j.entries;
+    if (!Array.isArray(list)) throw 0;
+    let added = 0;
+    for (const e of list) {
+      if (!e || !e.addr || !e.name) continue;
+      const addr = clean(e.addr);
+      if (book.some(x => x.addr.toLowerCase() === addr.toLowerCase())) continue;
+      book.push({name:String(e.name), net:String(e.net || 'Other'), addr, added:e.added, tested:e.tested}); added++;
+    }
+    save(); renderDir(); $('addmsg').textContent = 'Loaded ' + added + ' new address' + (added === 1 ? '' : 'es') + ' from the backup.';
+  } catch { $('addmsg').textContent = 'That file could not be read. Choose an address-directory.json backup.'; }
+  $('restore').value = '';
+};
+
+// Safe-send checklist
+const STEPS = [
+  ['New person or new wallet?', 'Confirm the address with the owner by a second route (phone call or in person) and add it to your directory. If it is already there, tick and move on.'],
+  ['Copy from your directory', 'Use the Copy button in your directory. Never copy an address from your transaction history or an old message: that is where look-alike scam addresses hide.'],
+  ['Check it', 'Paste it in section 1 and press Check. Only continue on a green tick.'],
+  ['Paste into your wallet and check the confirm screen', 'Malware can swap an address at the moment you paste. On the wallet\'s final screen, compare the address with your directory, group by group, before you tap Send.'],
+  ['Send a small test amount', 'Send only a small amount first, enough to prove the route works.'],
+  ['Confirm the test arrived', 'For your own wallets, open the receiving wallet and see the coins there. For someone else, ask them to confirm. "Sent" alone only proves the coins left.'],
+  ['Mark the test as done', 'In your directory, press "Mark test send done" for this address.'],
+  ['Send the rest', 'Copy the address from your directory again, repeat steps 3 and 4, then send the remaining amount.']
+];
+let done = [];
+try { done = JSON.parse(sessionStorage.getItem(SKEY) || '[]'); } catch { done = []; }
+function renderSteps() {
+  $('steps').innerHTML = STEPS.map((s,i) => `<li class="${done[i] ? 'done' : ''}"><input type="checkbox" id="st${i}" ${done[i] ? 'checked' : ''}><label for="st${i}"><strong>${i+1}. ${esc(s[0])}</strong>${esc(s[1])}</label></li>`).join('');
+  const n = done.filter(Boolean).length;
+  $('prog').textContent = n === STEPS.length ? '✓ All ' + n + ' steps done. Well done.' : n + ' of ' + STEPS.length + ' steps done';
+}
+$('steps').addEventListener('change', ev => { const i = +ev.target.id.slice(2); done[i] = ev.target.checked; sessionStorage.setItem(SKEY, JSON.stringify(done)); renderSteps(); $('st'+i)?.focus(); });
+$('resetsteps').onclick = () => { done = []; sessionStorage.removeItem(SKEY); renderSteps(); };
+
+renderDir(); renderSteps();
+</script>
+</body>
+</html>
