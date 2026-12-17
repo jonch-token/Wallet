@@ -66,7 +66,7 @@ ol.check li.done label{opacity:.6}
 <div class="top"><div class="in">
  <div class="row">
   <h1><span class="dot" aria-hidden="true">JCH</span> Address Check</h1>
-  <a href="./">← My JCH Wallet</a>
+  <a href="./" id="back">← My JCH Wallet</a>
  </div>
  <p class="sub">Check every address against your own trusted directory before you send. Nothing here can send coins, and your directory is saved only on this device.</p>
 </div></div>
@@ -269,7 +269,7 @@ $('addform').addEventListener('submit', ev => {
 });
 
 $('checkbtn').onclick = check;
-$('clearbtn').onclick = () => { $('given').value = ''; $('trusted').value = ''; $('result').innerHTML = ''; };
+$('clearbtn').onclick = () => { $('given').value = ''; $('trusted').value = ''; saveDraft(); $('result').innerHTML = ''; };
 
 $('backup').onclick = () => {
   const blob = new Blob([JSON.stringify({type:'jch-address-book', saved:new Date().toISOString(), entries:book}, null, 2)], {type:'application/json'});
@@ -306,16 +306,37 @@ const STEPS = [
   ['Send the rest', 'Copy the address from your directory again, repeat steps 3 and 4, then send the remaining amount.']
 ];
 let done = [];
-try { done = JSON.parse(sessionStorage.getItem(SKEY) || '[]'); } catch { done = []; }
+try { done = JSON.parse(localStorage.getItem(SKEY) || '[]'); } catch { done = []; }
 function renderSteps() {
   $('steps').innerHTML = STEPS.map((s,i) => `<li class="${done[i] ? 'done' : ''}"><input type="checkbox" id="st${i}" ${done[i] ? 'checked' : ''}><label for="st${i}"><strong>${i+1}. ${esc(s[0])}</strong>${esc(s[1])}</label></li>`).join('');
   const n = done.filter(Boolean).length;
   $('prog').textContent = n === STEPS.length ? '✓ All ' + n + ' steps done. Well done.' : n + ' of ' + STEPS.length + ' steps done';
 }
-$('steps').addEventListener('change', ev => { const i = +ev.target.id.slice(2); done[i] = ev.target.checked; sessionStorage.setItem(SKEY, JSON.stringify(done)); renderSteps(); $('st'+i)?.focus(); });
-$('resetsteps').onclick = () => { done = []; sessionStorage.removeItem(SKEY); renderSteps(); };
+$('steps').addEventListener('change', ev => { const i = +ev.target.id.slice(2); done[i] = ev.target.checked; localStorage.setItem(SKEY, JSON.stringify(done)); renderSteps(); $('st'+i)?.focus(); });
+$('resetsteps').onclick = () => { done = []; localStorage.removeItem(SKEY); renderSteps(); };
 
 renderDir(); renderSteps();
+
+// Remember what was typed, so leaving the app (to copy from Excel or Tangem) loses nothing.
+const DKEY = 'jch-check-draft', LKEY = 'jch-last-page', KEEP = 2 * 60 * 60 * 1000;
+function saveDraft() {
+  localStorage.setItem(DKEY, JSON.stringify({who:$('who').value, trusted:$('trusted').value, given:$('given').value, t:Date.now()}));
+  localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
+}
+['trusted','given'].forEach(id => $(id).addEventListener('input', saveDraft));
+$('who').addEventListener('change', saveDraft);
+$('back').addEventListener('click', () => localStorage.removeItem(LKEY));
+try {
+  const d = JSON.parse(localStorage.getItem(DKEY) || 'null');
+  if (d && Date.now() - d.t < KEEP) {
+    if (d.who === 'paste' || d.who === '' || book[+d.who]) $('who').value = d.who;
+    showTrust();
+    $('trusted').value = d.trusted || ''; $('given').value = d.given || '';
+    if (clean(d.given) && ($('who').value !== 'paste' || clean(d.trusted))) check();
+  }
+} catch {}
+localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraft(); });
 </script>
 </body>
 </html>

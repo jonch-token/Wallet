@@ -62,6 +62,7 @@ input,select{min-height:48px;padding:8px 12px;border-radius:10px;border:2px soli
 dialog{border:0;border-radius:18px;padding:22px;background:var(--bg);color:var(--ink);max-width:440px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(13,19,33,.6)}
 dialog .ghost{color:var(--ink)}
+.checklink{display:inline-flex;align-items:center;min-height:48px;padding:8px 16px;border-radius:12px;border:2px solid #fff;color:#fff;font-weight:800;text-decoration:none}
 .gate{max-width:560px;margin:60px auto;padding:24px;text-align:center}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .1s}button:active{transform:scale(.97)}}
 </style>
@@ -83,6 +84,7 @@ dialog .ghost{color:var(--ink)}
  <div class="tools" style="margin-top:16px">
   <button id="refresh">Refresh</button>
   <select id="net" aria-label="Network"><option value="mainnet">Real coins (mainnet)</option><option value="testnet">Practice coins (testnet)</option></select>
+  <a href="check.html" class="checklink">Check an address ✓</a>
  </div>
 </div></div>
 
@@ -93,7 +95,7 @@ dialog .ghost{color:var(--ink)}
   <form method="dialog" id="paidform">
    <h2 id="paidh" style="margin:0 0 8px">What did you pay?</h2>
    <p class="note" style="margin:0 0 12px">The total in euros you spent buying the coins in this wallet, including fees. Look in Coinbase or Revolut under your purchase history. Leave it empty to remove.</p>
-   <label>Total paid in €<input id="paidin" type="number" inputmode="decimal" min="0" step="0.01" placeholder="For example 49.00"></label>
+   <label>Total paid in €<input id="paidin" type="text" inputmode="decimal" autocomplete="off" placeholder="For example 49.00"></label>
    <div class="tools" style="margin-top:14px"><button type="submit" id="paidsave">Save</button><button type="button" class="ghost" id="paidcancel">Cancel</button></div>
   </form>
  </dialog>
@@ -108,6 +110,14 @@ dialog .ghost{color:var(--ink)}
  <p class="note" style="margin-top:18px">Balances come from the public Sui network. The SUI price comes live from Coinbase (CoinGecko as a backup, and for other coins), so it can differ by a cent or so from Slush. Coins without a market price, like JCH before launch, show as "no price yet".</p>
 </div></main>
 
+<script>
+// Home-screen app: reopen Address Check if that's where you were in the last 2 hours.
+try {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const l = JSON.parse(localStorage.getItem('jch-last-page') || 'null');
+  if (standalone && l && l.page === 'check' && Date.now() - l.t < 7200000) location.replace('check.html');
+} catch {}
+</script>
 <script type="module">
 {
 const $ = (i) => document.getElementById(i);
@@ -275,7 +285,7 @@ let paidIdx = -1;
 $('paidcancel').onclick = () => $('paiddlg').close();
 $('paidform').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const v = parseFloat(String($('paidin').value).replace(',', '.'));
+  const v = parseFloat(String($('paidin').value).replace(/\s/g,'').replace(',', '.'));
   if (paidIdx >= 0 && state.wallets[paidIdx]) {
     if (v > 0) state.wallets[paidIdx].paid = Math.round(v * 100) / 100; else delete state.wallets[paidIdx].paid;
     await save(); renderList(lastData);
