@@ -13,6 +13,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1321);--ink:light-dark(#0d1321,#f3f6fb);--soft:light-dark(#3d4a5f,#b8c3d6);--card:light-dark(#f1f4f9,#172036);--line:light-dark(#cfd6e2,#2c3a58);--navy:#0d1321;--yel:#ffd23f;--lime:#a3e635;--fs:18px}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
 .top{background:var(--navy);color:#fff;padding:40px 24px 24px}
 .in{max-width:820px;margin:0 auto}
@@ -74,10 +75,13 @@ ol.check li.done label{opacity:.6}
 
 <section aria-labelledby="h1c">
  <h2 id="h1c">1. Check an address</h2>
- <label>Who are you sending to?
+ <label>Compare against
   <select id="who"></select>
  </label>
- <label>Paste the address you were given
+ <label id="trustwrap">Trusted address (for example from your Excel directory)
+  <textarea id="trusted" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…"></textarea>
+ </label>
+ <label id="givenlbl">Address to check (for example copied from Tangem)
   <textarea id="given" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x…"></textarea>
  </label>
  <div class="tools"><button id="checkbtn">Check</button><button class="ghost" id="clearbtn">Clear</button></div>
@@ -146,7 +150,7 @@ function marked(a, b) {
 
 function compare(trusted, given, net) {
   const a = trusted, b = given;
-  if (a === b) return {cls:'ok', icon:'✓', title:'Exact match', text:'Every one of the ' + a.length + ' characters is the same as your directory. Carry on with the checklist below.'};
+  if (a === b) return {cls:'ok', icon:'✓', title:'Exact match', text:'Every one of the ' + a.length + ' characters is the same as your trusted address. Carry on with the checklist below.'};
   if (a.toLowerCase() === b.toLowerCase()) {
     if (net === 'Sui' || net === 'Ethereum') return {cls:'warn', icon:'!', title:'Same address, different capital letters', text:'For ' + net + ', capital and small letters mean the same thing, so this is the same address. To be extra safe, copy the address from your directory instead.'};
     return {cls:'bad', icon:'✕', title:'Capital letters differ', text:'On ' + net + ' this may be a different address. Do not send. Copy the address from your directory instead.'};
@@ -161,9 +165,13 @@ function compare(trusted, given, net) {
 
 function renderWho() {
   const cur = $('who').value;
-  $('who').innerHTML = '<option value="">Not sure: search my whole directory</option>' + book.map((e,i) => `<option value="${i}">${esc(e.name)} (${esc(e.net)})</option>`).join('');
-  if (cur !== '' && book[+cur]) $('who').value = cur;
+  $('who').innerHTML = '<option value="paste">A trusted address I paste myself</option><option value="">My whole directory (search it)</option>' + book.map((e,i) => `<option value="${i}">${esc(e.name)} (${esc(e.net)})</option>`).join('');
+  if (!$('who').dataset.init) { $('who').dataset.init = '1'; $('who').value = 'paste'; }
+  else $('who').value = (cur === '' || cur === 'paste' || book[+cur]) ? cur : 'paste';
+  showTrust();
 }
+function showTrust() { $('trustwrap').hidden = $('who').value !== 'paste'; }
+$('who').addEventListener('change', () => { showTrust(); $('result').innerHTML = ''; });
 
 function check() {
   const raw = $('given').value, g = clean(raw);
@@ -172,6 +180,30 @@ function check() {
   const trimmed = raw.trim() !== g ? '<p class="note">We removed spaces or line breaks from your paste before checking.</p>' : '';
   const box = (r, cmp, extra='') => `<div class="result ${r.cls}"><h3><span class="icon" aria-hidden="true">${r.icon}</span>${esc(r.title)}</h3><p style="margin:0">${esc(r.text)}</p>${cmp}${extra}${trimmed}</div>`;
   const sel = $('who').value;
+  if (sel === 'paste') {
+    const t = clean($('trusted').value);
+    if (!t) { out.innerHTML = '<p class="msg">Paste your trusted address in the first box too.</p>'; return; }
+    const r = compare(t, g, 'Sui');
+    const cmp = r.cls === 'ok' ? `<div class="cmp"><span class="mono">${esc(group(g))}</span></div>`
+      : `<div class="cmp"><b>Trusted</b><span class="mono">${marked(t, g)}</span><b>Checked</b><span class="mono">${marked(g, t)}</span></div>`;
+    const known = book.find(e => e.addr.toLowerCase() === t.toLowerCase());
+    let extra = '';
+    if (r.cls === 'ok' && known) extra = `<p style="margin:8px 0 0">Already in your directory as "${esc(known.name)}".</p>`;
+    else if (r.cls === 'ok') extra = `<form id="quickadd" style="margin-top:12px;padding:14px;background:var(--bg)"><strong>Add it to your directory?</strong>
+      <label>Name<input id="qname" placeholder="For example: Tangem - Sui" autocomplete="off"></label>
+      <label>Network<select id="qnet"><option>Sui</option><option>Bitcoin</option><option>Ethereum</option><option>Solana</option><option>Other</option></select></label>
+      <button type="submit">Add to directory (date stamped today)</button><p class="msg" id="qmsg"></p></form>`;
+    out.innerHTML = box(r, cmp, extra);
+    $('quickadd')?.addEventListener('submit', ev => {
+      ev.preventDefault();
+      const name = $('qname').value.trim();
+      if (!name) { $('qmsg').textContent = 'Please type a name.'; return; }
+      book.push({name, net:$('qnet').value, addr:t, added:today(), matched:today()}); save(); renderDir();
+      $('who').value = String(book.length - 1); showTrust();
+      out.innerHTML = box({cls:'ok', icon:'✓', title:'Added "' + name + '"', text:'Saved to your directory on ' + today() + '. After your small test send arrives, press "Mark test send done" next to it.'}, '');
+    });
+    return;
+  }
   if (sel === '') {
     const hit = book.findIndex(e => e.addr === g || ((e.net==='Sui'||e.net==='Ethereum') && e.addr.toLowerCase() === g.toLowerCase()));
     if (hit >= 0) { const e = book[hit]; out.innerHTML = box({cls:'ok', icon:'✓', title:'Found: ' + e.name, text:'This exact address is in your directory as "' + e.name + '" (' + e.net + ')' + (e.tested ? ', test send done on ' + e.tested + '.' : '. It has not been marked as tested yet.')}, ''); return; }
@@ -197,7 +229,7 @@ function renderDir() {
   const d = $('dir');
   if (!book.length) { d.innerHTML = '<p class="note">Your directory is empty. Add your own wallets first (for example Slush, Tangem), then people you send to.</p>'; renderWho(); return; }
   d.innerHTML = book.map((e,i) => `<div class="entry">
-    <div><span class="ename">${esc(e.name)}</span> <span class="note">${esc(e.net)}</span>${e.tested ? `<span class="badge tested">Tested ${esc(e.tested)}</span>` : '<span class="badge untested">Not tested yet</span>'}</div>
+    <div><span class="ename">${esc(e.name)}</span> <span class="note">${esc(e.net)}${e.added ? ' · added ' + esc(e.added) : ''}</span>${e.tested ? `<span class="badge tested">Tested ${esc(e.tested)}</span>` : '<span class="badge untested">Not tested yet</span>'}</div>
     <div class="mono" style="margin:6px 0">${esc(group(e.addr))}</div>
     <div class="tools">
       <button class="small" data-copy="${i}">Copy</button>
@@ -237,7 +269,7 @@ $('addform').addEventListener('submit', ev => {
 });
 
 $('checkbtn').onclick = check;
-$('clearbtn').onclick = () => { $('given').value = ''; $('result').innerHTML = ''; };
+$('clearbtn').onclick = () => { $('given').value = ''; $('trusted').value = ''; $('result').innerHTML = ''; };
 
 $('backup').onclick = () => {
   const blob = new Blob([JSON.stringify({type:'jch-address-book', saved:new Date().toISOString(), entries:book}, null, 2)], {type:'application/json'});
@@ -266,7 +298,7 @@ $('restore').onchange = async () => {
 const STEPS = [
   ['New person or new wallet?', 'Confirm the address with the owner by a second route (phone call or in person) and add it to your directory. If it is already there, tick and move on.'],
   ['Copy from your directory', 'Use the Copy button in your directory. Never copy an address from your transaction history or an old message: that is where look-alike scam addresses hide.'],
-  ['Check it', 'Paste it in section 1 and press Check. Only continue on a green tick.'],
+  ['Check it', 'In section 1, compare it with the address your wallet shows (or the one you were given) and press Check. Only continue on a green tick.'],
   ['Paste into your wallet and check the confirm screen', 'Malware can swap an address at the moment you paste. On the wallet\'s final screen, compare the address with your directory, group by group, before you tap Send.'],
   ['Send a small test amount', 'Send only a small amount first, enough to prove the route works.'],
   ['Confirm the test arrived', 'For your own wallets, open the receiving wallet and see the coins there. For someone else, ask them to confirm. "Sent" alone only proves the coins left.'],
