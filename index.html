@@ -66,9 +66,23 @@ dialog .ghost{color:var(--ink)}
 .gate{max-width:560px;margin:60px auto;padding:24px;text-align:center}
 @media(prefers-reduced-motion:no-preference){button{transition:transform .1s}button:active{transform:scale(.97)}}
 .practice{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fb923c;color:#0d1321;font-size:.85em}
+.lockv{position:fixed;inset:0;z-index:50;background:#0d1321;color:#eef1f7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center;font-family:Nunito,system-ui,sans-serif}
+body.locked .lockv{display:flex}body.locked .top,body.locked main{visibility:hidden}
+.lockv img{width:96px;height:96px;border-radius:22px}
+.lockv h1{font-size:26px;font-weight:800;color:#ffd23f;margin:0}
+.lockv p{margin:0;color:#c9d2e3;max-width:320px;font-size:17px}
+.lockv button{min-width:240px}
+.lockv .ghost{color:#fff;border-color:#46557a}
 </style>
 </head>
 <body>
+<div class="lockv" id="lockv">
+ <img src="icon.png" alt="">
+ <h1>JCH Wallet</h1>
+ <p id="lockMsg">Locked. Use Face ID to open.</p>
+ <button id="lockBtn">Unlock with Face ID</button>
+ <button class="ghost" id="skipBtn" hidden>Not now</button>
+</div>
 <div class="top"><div class="in">
  <div class="row">
   <h1><span class="dot" aria-hidden="true">JCH</span> My JCH Wallet</h1>
@@ -108,6 +122,7 @@ dialog .ghost{color:var(--ink)}
   <p class="msg" id="formmsg" aria-live="polite"></p>
   <p class="note">Your addresses are saved only on this device. Only ever paste a public address here. Never type a recovery phrase or private key into this app, or anywhere except your wallet itself.</p>
  </form>
+ <p class="note" style="margin-top:18px"><span id="lockState"></span> <button class="linkbtn" id="lockToggle" type="button">Face ID lock</button></p>
  <p class="note" style="margin-top:18px">Balances come from the public Sui network. The SUI price comes live from Coinbase (CoinGecko as a backup, and for other coins), so it can differ by a cent or so from Slush. Coins without a market price, like JCH before launch, show as "no price yet".</p>
 </div></main>
 
@@ -140,12 +155,31 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 const num = (n) => n.toLocaleString('en-IE', { maximumFractionDigits: n < 1 ? 6 : 4 });
 let state = structuredClone(DEFAULTS);
 
+/* ---- Face ID lock: saved wallets encrypted with a key only Face ID releases ---- */
+const LS=(k)=>{try{return localStorage.getItem(k)}catch{return null}};
+const LSset=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
+const b64=(b)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=(s)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),(c)=>c.charCodeAt(0));
+const rand=(n)=>crypto.getRandomValues(new Uint8Array(n));
+const SALT=new TextEncoder().encode('jch-wallet-viewer-v1');
+const canLock=!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext&&crypto.subtle);
+let aesKey=null,unlocked=false,hiddenAt=0;
+async function keyFrom(c){const r=c.getClientExtensionResults&&c.getClientExtensionResults();const k=r&&r.prf&&r.prf.results&&r.prf.results.first;return k?crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt']):null;}
+async function faceId(id){const c=await navigator.credentials.get({publicKey:{challenge:rand(32),rpId:location.hostname,userVerification:'required',allowCredentials:[{type:'public-key',id:unb64(id)}],timeout:60000,extensions:{prf:{eval:{first:SALT}}}}});return keyFrom(c);}
 async function save() {
+  if (LS('jch-cred') && aesKey) {
+    const iv=rand(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,new TextEncoder().encode(JSON.stringify(state)));
+    LSset('wallet-enc',JSON.stringify({iv:b64(iv),ct:b64(ct)}));LSset('wallet',null);return;
+  }
   try { localStorage.setItem('wallet', JSON.stringify(state)); } catch {}
 }
 async function load() {
   let s = null;
-  if (!s) try { s = JSON.parse(localStorage.getItem('wallet')); } catch {}
+  if (LS('wallet-enc')) {
+    if (!aesKey) return;
+    const v=JSON.parse(LS('wallet-enc'));
+    s=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},aesKey,unb64(v.ct))));
+  } else try { s = JSON.parse(localStorage.getItem('wallet')); } catch {}
   if (s && Array.isArray(s.wallets)) state = { ...DEFAULTS, ...s };
 }
 function applySize() {
@@ -338,7 +372,62 @@ function iconUnused() {
   return c.toDataURL('image/png');
 }
 
+function lockState(){const on=!!LS('jch-cred');$('lockState').textContent=on?(LS('wallet-enc')?'Face ID lock on · wallets encrypted.':'Face ID lock on.'):'Face ID lock is off.';$('lockToggle').textContent=on?'Turn off Face ID':'Turn on Face ID';}
+function showLock(msg,setup){
+  document.body.classList.add('locked');
+  if(LS('jch-cred')){state=structuredClone(DEFAULTS);lastData=null;$('list').innerHTML='';$('total').textContent='€ —';$('usd').textContent='';$('suitot').textContent='— SUI';}
+  $('lockMsg').textContent=msg;$('lockBtn').textContent=setup?'Turn on Face ID':'Unlock with Face ID';
+  const s=$('skipBtn');s.hidden=!setup;s.textContent='Not now';s.onclick=()=>{LSset('jch-lockask','done');openApp()};
+}
+async function openApp(){
+  unlocked=true;document.body.classList.remove('locked');
+  await load(); applySize(); renderList(null); lockState();
+  if (state.wallets.length) refresh();
+  else $('status').textContent = 'Add your wallet below to begin. View only: this app can never send money.';
+}
+async function setupLock(){
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:rand(32),rp:{name:'JCH Wallet',id:location.hostname},user:{id:rand(16),name:'JCH Wallet',displayName:'JCH Wallet'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'required'},timeout:60000,extensions:{prf:{}}}});
+    const id=b64(c.rawId);$('lockMsg').textContent='Now confirm once more with Face ID to encrypt your wallets.';
+    let k=null;try{k=await faceId(id)}catch{}
+    await load();
+    LSset('jch-cred',id);LSset('jch-lockask','done');
+    if(k){aesKey=k;await save();}
+    await openApp();
+    if(!k)$('status').textContent='Face ID is on, but this iPhone could not encrypt the wallets. Update iOS for full protection.';
+  }catch{showLock('Face ID was not set up. You can try again, or carry on without it.',true)}
+}
+async function unlockApp(){
+  try{
+    const k=await faceId(LS('jch-cred'));
+    if(LS('wallet-enc')&&!k)throw new Error('no key');
+    if(k){aesKey=k;if(!LS('wallet-enc')){await load();await save();}}
+    await openApp();
+  }catch{
+    showLock('Not unlocked. Tap the button to try Face ID again.',false);
+    const s=$('skipBtn');s.hidden=false;s.textContent='Reset app (removes saved wallets)';
+    s.onclick=()=>{s.textContent='Tap again to remove everything';s.onclick=()=>{['jch-cred','wallet-enc','wallet','jch-lockask'].forEach((k)=>LSset(k,null));aesKey=null;state=structuredClone(DEFAULTS);openApp()}};
+  }
+}
+$('lockBtn').onclick=()=>LS('jch-cred')?unlockApp():setupLock();
+$('lockToggle').onclick=async()=>{
+  if(LS('jch-cred')){LSset('jch-cred',null);LSset('wallet-enc',null);aesKey=null;await save();lockState();}
+  else if(canLock)setupLock();else $('lockState').textContent='Face ID is not available here.';
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  if(LS('jch-cred')&&unlocked&&Date.now()-hiddenAt>60000){unlocked=false;aesKey=null;showLock('Locked. Use Face ID to open.',false)}
+});
+
 (async () => {
+  lockState();
+  setInterval(() => { if (unlocked && last && document.visibilityState === 'visible') refresh(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (unlocked && last && document.visibilityState === 'visible' && Date.now() - last > 20000) refresh(); });
+  if (LS('jch-cred') && canLock) { showLock('Locked. Use Face ID to open.', false); return; }
+  await load();
+  if (canLock && state.wallets.length && LS('jch-lockask') !== 'done') { showLock('Protect your wallets with Face ID?', true); return; }
+  await openApp();
+  return;
   await load(); applySize(); renderList(null);
   setInterval(() => { if (last && document.visibilityState === 'visible') refresh(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (last && document.visibilityState === 'visible' && Date.now() - last > 20000) refresh(); });
