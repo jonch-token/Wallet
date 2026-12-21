@@ -1,7 +1,7 @@
 {
   "name": "Portfolio Tracker",
   "short_name": "Portfolio Tracker",
-  "start_url": "./",
+  "start_url": "./tracker.html",
   "scope": "./",
   "display": "standalone",
   "background_color": "#0d1321",

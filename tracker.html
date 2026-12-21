@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Portfolio Tracker</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0d1321">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Portfolio Tracker">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--ink:#0e1a33;--soft:#4d5a73;--line:#d8deea;--navy:#0d1321;--gold:#ffd23f;--lime:#4f7a00;--red:#b42318;--blue:#1c3f8f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom)}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;padding:0 18px;font-weight:700;cursor:pointer}
+button.main{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+.top{background:var(--navy);color:#eef1f7;padding:calc(env(safe-area-inset-top) + 18px) 18px 18px;border-bottom:6px solid var(--gold);border-radius:0 0 16px 16px}
+.brand{font:900 20px Nunito,sans-serif;color:var(--gold);margin:0 0 10px}
+.lbl{color:#b9c3d8;font-size:15px;margin:0}
+.total{font:900 44px/1.05 Nunito,sans-serif;margin:4px 0 12px}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 22px}
+.kpis span{display:block;color:#b9c3d8;font-size:14px}.kpis b{font-size:18px}
+.up{color:#a6d93b}.dn{color:#ff8a7a}
+.alloc{display:flex;height:12px;border-radius:999px;overflow:hidden;margin:16px 0 8px;background:#24324f}
+.alloc i{display:block;height:100%;border-right:2px solid var(--navy)}
+.legend{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;color:#b9c3d8}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
+#refresh{width:100%;margin-top:16px}
+#status{color:#b9c3d8;font-size:13px;margin:8px 0 0;min-height:20px}
+main{padding:20px 12px 24px}
+h2{font:800 26px/1.1 Nunito,sans-serif;color:var(--blue);display:inline-block;border-bottom:4px solid var(--gold);padding-bottom:4px;margin:0 0 12px 4px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{background:var(--navy);color:#eef1f7;font-size:13px;font-weight:700;text-align:right;padding:10px 6px;border-bottom:4px solid var(--gold)}
+th:first-child,td:first-child{text-align:left}
+td{padding:10px 6px;text-align:right;background:#fff8d6;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:nth-child(even) td{background:#ffd43b}
+td.coin{border-left:5px solid var(--c);font-weight:700}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:0;box-shadow:0 0 0 1px var(--line)}
+td.val{font-weight:700;color:var(--blue)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600}
+.chip.up{background:#e5f1cf;color:var(--lime)}.chip.dn{background:#fde4e1;color:var(--red)}
+.foot{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:18px;color:var(--soft);font-size:13px}
+.foot button{min-height:40px;font-size:14px}
+dialog{border:0;border-radius:16px;padding:20px;max-width:480px;width:calc(100% - 24px);background:#fff;color:var(--ink)}
+dialog::backdrop{background:rgba(13,19,33,.6)}
+dialog h3{font:800 22px Nunito,sans-serif;margin:0 0 8px}
+dialog p{margin:0 0 10px;color:var(--soft);font-size:15px}
+dialog textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:10px;padding:10px;font:16px/1.5 ui-monospace,Menlo,monospace}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+.empty{padding:24px 8px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header class="top">
+  <p class="brand">Bridgewise Digital</p>
+  <p class="lbl">Portfolio value, in euros</p>
+  <div class="total" id="total">—</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="alloc" id="alloc"></div>
+  <div class="legend" id="legend"></div>
+  <button class="main" id="refresh">Refresh prices</button>
+  <p id="status"></p>
+</header>
+<main>
+  <h2>Holdings</h2>
+  <table>
+    <thead><tr><th>Coin</th><th>Price €</th><th>Value €</th><th>24h</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="foot"><span>Prices: CoinGecko, live</span><button id="editBtn">Edit holdings</button></div>
+</main>
+
+<dialog id="editDlg">
+  <h3>Your holdings</h3>
+  <p>One coin per line: symbol, quantity, and what you paid in total (optional). For example <code>SUI 22000 13000</code>. Or paste a setup code from Claude. Saved on this phone only.</p>
+  <textarea id="editTxt" aria-label="Holdings"></textarea>
+  <div class="row"><button type="button" id="editCancel">Cancel</button><button type="button" class="main" id="editSave">Save</button></div>
+</dialog>
+
+<script>
+{
+const IDS={BTC:"bitcoin",ETH:"ethereum",SOL:"solana",SUI:"sui",ZEC:"zcash",XRP:"ripple",PENGU:"pudgy-penguins",QNT:"quant-network",NEAR:"near",SHIB:"shiba-inu",HYPE:"hyperliquid",ADA:"cardano",DOGE:"dogecoin",DOT:"polkadot",LINK:"chainlink",AVAX:"avalanche-2",BNB:"binancecoin",USDC:"usd-coin",USDT:"tether",EURC:"euro-coin",VVV:"venice-token",TRX:"tron",LTC:"litecoin",XLM:"stellar",HBAR:"hedera-hashgraph",APT:"aptos",ARB:"arbitrum",OP:"optimism",ONDO:"ondo-finance",PEPE:"pepe"};
+const COLORS=["#f5c400","#1c3f8f","#a6d93b","#5b8def","#e3a008","#2e5bbf","#ffe066","#8fa9d9","#6f9a1e","#c48a1f","#3f6fd1","#b8c94a"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=(v,d)=>v==null||isNaN(v)?"—":(d==null&&v>0&&v<0.001)?"€"+v.toPrecision(4):"€"+v.toLocaleString("en-GB",{minimumFractionDigits:d??(v<1?4:v<100?2:0),maximumFractionDigits:d??(v<1?4:v<100?2:0)});
+const pc=v=>v==null||isNaN(v)?"—":(v>0?"+":"")+v.toFixed(2)+"%";
+const cls=v=>v>0?"up":v<0?"dn":"";
+
+let hold=[],prices={},busy=false;
+function load(){try{hold=JSON.parse(localStorage.getItem("pt-holdings")||"[]");prices=JSON.parse(localStorage.getItem("pt-prices")||"{}")}catch(e){hold=[];prices={}}}
+function save(){try{localStorage.setItem("pt-holdings",JSON.stringify(hold));localStorage.setItem("pt-prices",JSON.stringify(prices))}catch(e){}}
+const idOf=h=>h[3]||IDS[h[0]]||h[0].toLowerCase();
+
+function render(){
+  const rows=hold.map(h=>{const p=prices[idOf(h)]||{};return{sym:h[0],qty:h[1],cost:h[2],price:p.eur,ch:p.ch,val:(p.eur||0)*h[1]}}).sort((a,b)=>b.val-a.val);
+  const total=rows.reduce((a,r)=>a+r.val,0);
+  $("total").textContent=hold.length?eur(total,0):"—";
+  const day=rows.reduce((a,r)=>a+(r.ch!=null&&r.val?r.val-r.val/(1+r.ch/100):0),0);
+  const wc=rows.filter(r=>r.cost!=null&&r.price!=null),gain=wc.reduce((a,r)=>a+r.val-r.cost,0);
+  $("kpis").innerHTML=hold.length?`<div><span>24h change</span><b class="${cls(day)}">${day>=0?"+":"−"}${eur(Math.abs(day),0)}</b></div>`+
+    (wc.length?`<div><span>Gain on coins with a cost (${wc.map(r=>esc(r.sym)).join(", ")})</span><b class="${cls(gain)}">${gain>=0?"+":"−"}${eur(Math.abs(gain),0)}</b></div>`:"")+
+    `<div><span>Coins</span><b>${hold.length}</b></div>`:"";
+  $("alloc").innerHTML=rows.map((r,i)=>`<i style="width:${total?r.val/total*100:0}%;background:${COLORS[i%COLORS.length]}"></i>`).join("");
+  $("legend").innerHTML=rows.map((r,i)=>`<span style="--c:${COLORS[i%COLORS.length]}">${esc(r.sym)} ${total?(r.val/total*100).toFixed(1):0}%</span>`).join("");
+  $("rows").innerHTML=hold.length?rows.map((r,i)=>`<tr style="--c:${COLORS[i%COLORS.length]}"><td class="coin"><span class="dot"></span>${esc(r.sym)}</td><td>${eur(r.price)}</td><td class="val">${r.price==null?"—":eur(r.val,0)}</td><td>${r.ch==null?"—":`<span class="chip ${cls(r.ch)}">${pc(r.ch)}</span>`}</td></tr>`).join("")
+    :`<tr><td colspan="4" class="empty">No holdings yet. Tap Edit holdings below and paste your setup code.</td></tr>`;
+}
+
+async function refresh(quiet){
+  if(busy||!hold.length)return;busy=true;$("refresh").disabled=true;
+  if(!quiet)$("status").textContent="Getting live prices…";
+  try{
+    const ids=[...new Set(hold.map(idOf))].join(",");
+    const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=eur&include_24hr_change=true`,{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    for(const [id,v] of Object.entries(j))if(v&&v.eur>0)prices[id]={eur:v.eur,ch:v.eur_24h_change??null};
+    save();render();
+    const miss=hold.filter(h=>!j[idOf(h)]).map(h=>h[0]);
+    $("status").textContent=`Updated ${new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}`+(miss.length?`. Not found: ${miss.join(", ")}`:"");
+  }catch(e){$("status").textContent="Couldn't reach CoinGecko just now. Showing the last prices.";}
+  finally{busy=false;$("refresh").disabled=false}
+}
+
+function parse(t){
+  t=t.trim();
+  if(/^[A-Za-z0-9+/=]{20,}$/.test(t)){try{const v=JSON.parse(atob(t));if(Array.isArray(v))return v}catch(e){}}
+  const out=[];
+  for(const line of t.split(/\n/)){const p=line.trim().split(/[\s,;]+/);if(!p[0])continue;
+    const q=parseFloat(p[1]);if(!/^[A-Za-z0-9]{1,10}$/.test(p[0])||!(q>=0))continue;
+    const c=p[2]!=null&&p[2]!==""&&p[2]!=="-"?parseFloat(p[2]):null;
+    out.push([p[0].toUpperCase(),q,isNaN(c)?null:c].concat(p[3]?[p[3].toLowerCase()]:[]));}
+  return out;
+}
+$("editBtn").onclick=()=>{$("editTxt").value=hold.map(h=>[h[0],h[1],h[2]??"-"].concat(h[3]?[h[3]]:[]).join(" ")).join("\n");$("editDlg").showModal()};
+$("editCancel").onclick=()=>$("editDlg").close();
+$("editSave").onclick=()=>{const v=parse($("editTxt").value);if(!v.length){$("editTxt").focus();return}hold=v;save();$("editDlg").close();render();refresh()};
+$("refresh").onclick=()=>refresh(false);
+
+load();render();refresh(true);
+setInterval(()=>{if(!document.hidden)refresh(true)},120000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true)});
+}
+</script>
+</body>
+</html>
