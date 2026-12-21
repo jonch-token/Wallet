@@ -59,9 +59,23 @@ dialog p{margin:0 0 10px;color:var(--soft);font-size:15px}
 dialog textarea{width:100%;min-height:200px;border:1px solid var(--line);border-radius:10px;padding:10px;font:16px/1.5 ui-monospace,Menlo,monospace}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
 .empty{padding:24px 8px;color:var(--soft)}
+.lock{position:fixed;inset:0;z-index:50;background:#0d1321;color:#eef1f7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
+body.locked .lock{display:flex}body.locked header,body.locked main{visibility:hidden}
+.lock img{width:96px;height:96px;border-radius:22px}
+.lock h1{font:900 26px Nunito,sans-serif;color:#ffd23f;margin:0}
+.lock p{margin:0;color:#b9c3d8;max-width:320px}
+.lock button{min-width:240px}
+.lock .ghost{background:transparent;color:#eef1f7;border-color:#46557a}
 </style>
 </head>
 <body>
+<div class="lock" id="lock">
+  <img src="icon-180.png" alt="">
+  <h1>Portfolio Tracker</h1>
+  <p id="lockMsg">Locked. Use Face ID to open.</p>
+  <button class="main" id="lockBtn">Unlock with Face ID</button>
+  <button class="ghost" id="skipBtn" hidden>Not now</button>
+</div>
 <header class="top">
   <p class="brand">Bridgewise Digital</p>
   <p class="lbl">Portfolio value, in euros</p>
@@ -79,6 +93,7 @@ dialog textarea{width:100%;min-height:200px;border:1px solid var(--line);border-
     <tbody id="rows"></tbody>
   </table>
   <div class="foot"><span>Prices: CoinGecko, live</span><button id="editBtn">Edit holdings</button></div>
+  <div class="foot"><span id="lockState"></span><button id="lockToggle">Face ID lock</button></div>
 </main>
 
 <dialog id="editDlg">
@@ -150,9 +165,49 @@ $("editCancel").onclick=()=>$("editDlg").close();
 $("editSave").onclick=()=>{const v=parse($("editTxt").value);if(!v.length){$("editTxt").focus();return}hold=v;save();$("editDlg").close();render();refresh()};
 $("refresh").onclick=()=>refresh(false);
 
-load();render();refresh(true);
-setInterval(()=>{if(!document.hidden)refresh(true)},120000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true)});
+
+/* ---- Face ID lock (passkey on this phone) ---- */
+const LS=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const LSset=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+const canLock=!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext);
+let unlocked=false,hiddenAt=0;
+function lockState(){$("lockState").textContent=LS("pt-cred")?"Face ID lock is on":"Face ID lock is off";$("lockToggle").textContent=LS("pt-cred")?"Turn off Face ID":"Turn on Face ID";}
+function showLock(msg,setup){document.body.classList.add("locked");$("lockMsg").textContent=msg;$("lockBtn").textContent=setup?"Turn on Face ID":"Unlock with Face ID";const s=$("skipBtn");s.hidden=!setup;s.textContent="Not now";s.onclick=()=>{LSset("pt-lockask","done");open_()};}
+function open_(){unlocked=true;document.body.classList.remove("locked");render();refresh(true);}
+async function setup(){
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:rand(32),rp:{name:"Portfolio Tracker",id:location.hostname},
+      user:{id:rand(16),name:"Portfolio Tracker",displayName:"Portfolio Tracker"},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},timeout:60000}});
+    LSset("pt-cred",b64(c.rawId));LSset("pt-lockask","done");lockState();open_();
+  }catch(e){showLock("Face ID wasn't set up. You can try again, or carry on without it.",true)}
+}
+async function unlock(){
+  try{
+    await navigator.credentials.get({publicKey:{challenge:rand(32),rpId:location.hostname,userVerification:"required",
+      allowCredentials:[{type:"public-key",id:unb64(LS("pt-cred"))}],timeout:60000}});
+    open_();
+  }catch(e){showLock("Not unlocked. Tap the button to try Face ID again.",false);
+    const s=$("skipBtn");s.hidden=false;s.textContent="Reset app (clears holdings)";
+    s.onclick=()=>{s.textContent="Tap again to clear everything";s.onclick=()=>{["pt-cred","pt-holdings","pt-prices","pt-lockask"].forEach(k=>LSset(k,null));hold=[];prices={};lockState();s.textContent="Not now";s.onclick=()=>{LSset("pt-lockask","done");open_()};open_()}}}
+}
+$("lockBtn").onclick=()=>LS("pt-cred")?unlock():setup();
+$("lockToggle").onclick=()=>{if(LS("pt-cred")){LSset("pt-cred",null);lockState()}else if(canLock){setup()}else{$("lockState").textContent="Face ID isn't available here."}};
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  if(LS("pt-cred")&&unlocked&&Date.now()-hiddenAt>60000){unlocked=false;showLock("Locked. Use Face ID to open.",false)}
+});
+
+load();lockState();
+if(LS("pt-cred")&&canLock)showLock("Locked. Use Face ID to open.",false);
+else if(canLock&&hold.length&&LS("pt-lockask")!=="done")showLock("Protect your portfolio with Face ID?",true);
+else open_();
+setInterval(()=>{if(!document.hidden&&unlocked)refresh(true)},120000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&unlocked)refresh(true)});
 }
 </script>
 </body>
