@@ -36,12 +36,14 @@ button.main{background:var(--gold);border-color:var(--gold);color:var(--navy)}
 .legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
 #refresh{width:100%;margin-top:16px}
 #status{color:#b9c3d8;font-size:13px;margin:8px 0 0;min-height:20px}
-main{padding:20px 12px 24px}
+main{padding:20px 8px 24px}
 h2{font:800 26px/1.1 Nunito,sans-serif;color:var(--blue);display:inline-block;border-bottom:4px solid var(--gold);padding-bottom:4px;margin:0 0 12px 4px}
-table{width:100%;border-collapse:collapse;font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td.nom{color:#4d5a73}
+th{padding:10px 5px!important}
 th{background:var(--navy);color:#eef1f7;font-size:13px;font-weight:700;text-align:right;padding:10px 6px;border-bottom:4px solid var(--gold)}
 th:first-child,td:first-child{text-align:left}
-td{padding:10px 6px;text-align:right;background:#fff8d6;font-variant-numeric:tabular-nums;white-space:nowrap}
+td{padding:10px 5px;text-align:right;background:#fff8d6;font-variant-numeric:tabular-nums;white-space:nowrap}
 tbody tr:nth-child(even) td{background:#ffd43b}
 td.coin{border-left:5px solid var(--c);font-weight:700}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:6px;vertical-align:0;box-shadow:0 0 0 1px var(--line)}
@@ -73,7 +75,7 @@ dialog textarea{width:100%;min-height:200px;border:1px solid var(--line);border-
 <main>
   <h2>Holdings</h2>
   <table>
-    <thead><tr><th>Coin</th><th>Price €</th><th>Value €</th><th>24h</th></tr></thead>
+    <thead><tr><th>Coin</th><th>Nominal</th><th>Price €</th><th>Value €</th><th>24h</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
   <div class="foot"><span>Prices: CoinGecko, live</span><button id="editBtn">Edit holdings</button></div>
@@ -95,6 +97,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const eur=(v,d)=>v==null||isNaN(v)?"—":(d==null&&v>0&&v<0.001)?"€"+v.toPrecision(4):"€"+v.toLocaleString("en-GB",{minimumFractionDigits:d??(v<1?4:v<100?2:0),maximumFractionDigits:d??(v<1?4:v<100?2:0)});
 const pc=v=>v==null||isNaN(v)?"—":(v>0?"+":"")+v.toFixed(2)+"%";
 const cls=v=>v>0?"up":v<0?"dn":"";
+const nom=q=>q>=1e6?(q/1e6).toLocaleString("en-GB",{maximumFractionDigits:2})+"M":q.toLocaleString("en-GB",{maximumFractionDigits:4});
 
 let hold=[],prices={},busy=false;
 function load(){try{hold=JSON.parse(localStorage.getItem("pt-holdings")||"[]");prices=JSON.parse(localStorage.getItem("pt-prices")||"{}")}catch(e){hold=[];prices={}}}
@@ -112,8 +115,8 @@ function render(){
     `<div><span>Coins</span><b>${hold.length}</b></div>`:"";
   $("alloc").innerHTML=rows.map((r,i)=>`<i style="width:${total?r.val/total*100:0}%;background:${COLORS[i%COLORS.length]}"></i>`).join("");
   $("legend").innerHTML=rows.map((r,i)=>`<span style="--c:${COLORS[i%COLORS.length]}">${esc(r.sym)} ${total?(r.val/total*100).toFixed(1):0}%</span>`).join("");
-  $("rows").innerHTML=hold.length?rows.map((r,i)=>`<tr style="--c:${COLORS[i%COLORS.length]}"><td class="coin"><span class="dot"></span>${esc(r.sym)}</td><td>${eur(r.price)}</td><td class="val">${r.price==null?"—":eur(r.val,0)}</td><td>${r.ch==null?"—":`<span class="chip ${cls(r.ch)}">${pc(r.ch)}</span>`}</td></tr>`).join("")
-    :`<tr><td colspan="4" class="empty">No holdings yet. Tap Edit holdings below and paste your setup code.</td></tr>`;
+  $("rows").innerHTML=hold.length?rows.map((r,i)=>`<tr style="--c:${COLORS[i%COLORS.length]}"><td class="coin"><span class="dot"></span>${esc(r.sym)}</td><td class="nom">${nom(r.qty)}</td><td>${eur(r.price)}</td><td class="val">${r.price==null?"—":eur(r.val,0)}</td><td>${r.ch==null?"—":`<span class="chip ${cls(r.ch)}">${pc(r.ch)}</span>`}</td></tr>`).join("")
+    :`<tr><td colspan="5" class="empty">No holdings yet. Tap Edit holdings below and paste your setup code.</td></tr>`;
 }
 
 async function refresh(quiet){
