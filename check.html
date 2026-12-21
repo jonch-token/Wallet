@@ -319,13 +319,14 @@ renderDir(); renderSteps();
 
 // Remember what was typed, so leaving the app (to copy from Excel or Tangem) loses nothing.
 const DKEY = 'jch-check-draft', LKEY = 'jch-last-page', KEEP = 2 * 60 * 60 * 1000;
+let leaving = false;
 function saveDraft() {
   localStorage.setItem(DKEY, JSON.stringify({who:$('who').value, trusted:$('trusted').value, given:$('given').value, t:Date.now()}));
-  localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
+  if (!leaving) localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
 }
 ['trusted','given'].forEach(id => $(id).addEventListener('input', saveDraft));
 $('who').addEventListener('change', saveDraft);
-$('back').addEventListener('click', () => localStorage.removeItem(LKEY));
+$('back').addEventListener('click', () => { leaving = true; localStorage.removeItem(LKEY); });
 try {
   const d = JSON.parse(localStorage.getItem(DKEY) || 'null');
   if (d && Date.now() - d.t < KEEP) {
