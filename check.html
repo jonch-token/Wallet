@@ -60,15 +60,34 @@ ol.check strong{display:block}
 ol.check li.done label{opacity:.6}
 .progress{font-weight:800;margin:8px 0}
 .msg{min-height:1.4em;font-weight:700}
+.lockv{position:fixed;inset:0;z-index:50;background:#0d1321;color:#eef1f7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px;text-align:center}
+body.locked .lockv{display:flex}body.locked .top,body.locked main{visibility:hidden}
+.lockv img{width:96px;height:96px;border-radius:22px}
+.lockv h1{font-size:26px;font-weight:800;color:#ffd23f;margin:0;display:block}
+.lockv p{margin:0;color:#c9d2e3;max-width:320px;font-size:17px}
+.lockv button{min-width:240px}
+.lockv .ghost{color:#fff;border-color:#46557a}
+.lockv a{color:#c9d2e3;font-weight:700}
+.locknote{color:#c9d2e3;margin:10px 0 0;font-size:.85em;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.locknote button{min-height:36px;padding:4px 12px;font-size:.9em;background:transparent;color:#fff;border:2px solid #46557a}
 </style>
 </head>
 <body>
+<div class="lockv" id="lockv">
+ <img src="icon.png" alt="">
+ <h1>Address Check</h1>
+ <p id="lockMsg">Locked. Use Face ID to open.</p>
+ <button id="lockBtn">Unlock with Face ID</button>
+ <button class="ghost" id="skipBtn" hidden>Not now</button>
+ <a href="./" id="lockBack">← My JCH Wallet</a>
+</div>
 <div class="top"><div class="in">
  <div class="row">
   <h1><span class="dot" aria-hidden="true">JCH</span> Address Check</h1>
   <a href="./" id="back">← My JCH Wallet</a>
  </div>
  <p class="sub">Check every address against your own trusted directory before you send. Nothing here can send coins, and your directory is saved only on this device.</p>
+ <p class="locknote"><span id="lockState"></span><button type="button" id="lockToggle">Face ID lock</button></p>
 </div></div>
 
 <main><div class="in">
@@ -118,11 +137,96 @@ ol.check li.done label{opacity:.6}
 </div></main>
 
 <script>
+/* ---- Face ID lock: directory and draft encrypted with a key only Face ID releases ---- */
+const LS=(k)=>{try{return localStorage.getItem(k)}catch{return null}};
+const LSset=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}};
+const b64=(b)=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64=(s)=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),(c)=>c.charCodeAt(0));
+const rand=(n)=>crypto.getRandomValues(new Uint8Array(n));
+const SALT=new TextEncoder().encode('jch-address-check-v1');
+const SECRET_KEYS=['jch-address-book','jch-check-draft'];
+const canLock=!!(window.PublicKeyCredential&&navigator.credentials&&window.isSecureContext&&crypto.subtle);
+const lockOn=()=>LS('jch-check-lock')==='on'&&!!LS('jch-cred');
+let aesKey=null,mem=null,hiddenAt=0;
+function sGet(k){return mem?(mem[k]??null):LS(k)}
+function sSet(k,v){if(mem){mem[k]=v;encSave();}else LSset(k,v)}
+async function encSave(){
+  if(!aesKey||!mem)return;
+  const iv=rand(12);const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,new TextEncoder().encode(JSON.stringify(mem)));
+  LSset('jch-check-enc',JSON.stringify({iv:b64(iv),ct:b64(ct)}));SECRET_KEYS.forEach((k)=>LSset(k,null));
+}
+async function encLoad(){
+  const v=LS('jch-check-enc');
+  if(!v){mem={};SECRET_KEYS.forEach((k)=>{const x=LS(k);if(x!=null)mem[k]=x});return}
+  const p=JSON.parse(v);
+  mem=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(p.iv)},aesKey,unb64(p.ct))));
+}
+async function keyFrom(c){const r=c.getClientExtensionResults&&c.getClientExtensionResults();const k=r&&r.prf&&r.prf.results&&r.prf.results.first;return k?crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt','decrypt']):null;}
+async function faceId(id){const c=await navigator.credentials.get({publicKey:{challenge:rand(32),rpId:location.hostname,userVerification:'required',allowCredentials:[{type:'public-key',id:unb64(id)}],timeout:60000,extensions:{prf:{eval:{first:SALT}}}}});return keyFrom(c);}
+let started=false;
+function go(){if(started)return;started=true;document.body.classList.remove('locked');startApp();lockState();}
+function lockState(){const t=document.getElementById('lockState'),b=document.getElementById('lockToggle');if(!t)return;
+  t.textContent=lockOn()?(LS('jch-check-enc')?'Face ID lock on · directory encrypted.':'Face ID lock on.'):'Face ID lock is off.';b.textContent=lockOn()?'Turn off Face ID':'Turn on Face ID';}
+function showLock(msg,setup){
+  document.body.classList.add('locked');document.getElementById('lockMsg').textContent=msg;
+  document.getElementById('lockBtn').textContent=setup?'Turn on Face ID':'Unlock with Face ID';
+  const s=document.getElementById('skipBtn');s.hidden=!setup;s.textContent='Not now';s.onclick=()=>{LSset('jch-check-lockask','done');go()};
+}
+async function setupLock(fromPage){
+  try{
+    let id=LS('jch-cred');
+    if(!id){
+      const c=await navigator.credentials.create({publicKey:{challenge:rand(32),rp:{name:'JCH Wallet',id:location.hostname},user:{id:rand(16),name:'JCH Wallet',displayName:'JCH Wallet'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'required'},timeout:60000,extensions:{prf:{}}}});
+      id=b64(c.rawId);LSset('jch-cred',id);
+      document.getElementById('lockMsg').textContent='Now confirm once more with Face ID to encrypt your directory.';
+    }
+    const k=await faceId(id);
+    LSset('jch-check-lockask','done');
+    if(!k)throw new Error('no key');
+    aesKey=k;await encLoad();LSset('jch-check-lock','on');await encSave();
+    if(fromPage)lockState();else go();
+  }catch{
+    if(fromPage){document.getElementById('lockState').textContent='Face ID was not turned on. This iPhone may need an iOS update.';}
+    else showLock('Face ID was not set up. You can try again, or carry on without it.',true);
+  }
+}
+async function unlock(){
+  try{
+    const k=await faceId(LS('jch-cred'));if(!k)throw new Error('no key');
+    aesKey=k;await encLoad();await encSave();go();
+  }catch{
+    showLock('Not unlocked. Tap the button to try Face ID again.',false);
+    const s=document.getElementById('skipBtn');s.hidden=false;s.textContent='Reset (removes your directory)';
+    s.onclick=()=>{s.textContent='Tap again to remove the directory';s.onclick=()=>{['jch-check-enc','jch-check-lock','jch-check-lockask'].concat(SECRET_KEYS).forEach((k)=>LSset(k,null));aesKey=null;mem=null;go()}};
+  }
+}
+async function turnOff(){
+  if(!mem)return;
+  const m=mem;mem=null;aesKey=null;
+  SECRET_KEYS.forEach((k)=>{if(m[k]!=null)LSset(k,m[k])});
+  LSset('jch-check-enc',null);LSset('jch-check-lock',null);lockState();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hiddenAt=Date.now();return}
+  if(lockOn()&&started&&Date.now()-hiddenAt>60000){mem=null;aesKey=null;location.reload()}
+});
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('lockBtn').onclick=()=>lockOn()?unlock():setupLock(false);
+  document.getElementById('lockToggle').onclick=()=>lockOn()?turnOff():(canLock?setupLock(true):(document.getElementById('lockState').textContent='Face ID is not available here.'));
+  document.getElementById('lockBack').onclick=()=>LSset('jch-last-page',null);
+  const hasData=!!(LS('jch-address-book')&&LS('jch-address-book')!=='[]');
+  if(lockOn()&&canLock)showLock('Locked. Use Face ID to open.',false);
+  else if(canLock&&hasData&&LS('jch-check-lockask')!=='done')showLock('Protect your address directory with Face ID?',true);
+  else go();
+});
+</script>
+<script>
+function startApp(){
 const $ = id => document.getElementById(id);
 const KEY = 'jch-address-book', SKEY = 'jch-safe-send-steps';
 let book = [];
-try { book = JSON.parse(localStorage.getItem(KEY) || '[]'); if (!Array.isArray(book)) book = []; } catch { book = []; }
-const save = () => localStorage.setItem(KEY, JSON.stringify(book));
+try { book = JSON.parse(sGet(KEY) || '[]'); if (!Array.isArray(book)) book = []; } catch { book = []; }
+const save = () => sSet(KEY, JSON.stringify(book));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean = s => String(s || '').replace(/\s+/g, '');
 const group = s => s.match(/.{1,4}/g)?.join(' ') ?? '';
@@ -321,14 +425,14 @@ renderDir(); renderSteps();
 const DKEY = 'jch-check-draft', LKEY = 'jch-last-page', KEEP = 2 * 60 * 60 * 1000;
 let leaving = false;
 function saveDraft() {
-  localStorage.setItem(DKEY, JSON.stringify({who:$('who').value, trusted:$('trusted').value, given:$('given').value, t:Date.now()}));
+  sSet(DKEY, JSON.stringify({who:$('who').value, trusted:$('trusted').value, given:$('given').value, t:Date.now()}));
   if (!leaving) localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
 }
 ['trusted','given'].forEach(id => $(id).addEventListener('input', saveDraft));
 $('who').addEventListener('change', saveDraft);
 $('back').addEventListener('click', () => { leaving = true; localStorage.removeItem(LKEY); });
 try {
-  const d = JSON.parse(localStorage.getItem(DKEY) || 'null');
+  const d = JSON.parse(sGet(DKEY) || 'null');
   if (d && Date.now() - d.t < KEEP) {
     if (d.who === 'paste' || d.who === '' || book[+d.who]) $('who').value = d.who;
     showTrust();
@@ -338,6 +442,7 @@ try {
 } catch {}
 localStorage.setItem(LKEY, JSON.stringify({page:'check', t:Date.now()}));
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraft(); });
+}
 </script>
 </body>
 </html>
