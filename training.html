@@ -71,18 +71,6 @@ td.val{font-weight:700;color:var(--blue)}
 #results small{color:var(--soft);font-weight:400}
 #picked{font-weight:700;color:var(--blue);min-height:24px}
 .note{color:var(--soft);font-size:13px;margin:14px 4px 0}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-bottom:12px}
-.seg button{border:0;border-radius:0;min-height:40px}
-.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
-.badge{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:2px}
-.badge.c{background:#e5f1cf;color:#4f7a00}.badge.s{background:#dbe5f7;color:#1c3f8f}
-.manual{font-size:11px;color:var(--soft);display:block}
-dialog{border:0;border-radius:16px;padding:20px;max-width:480px;width:calc(100% - 24px)}
-dialog::backdrop{background:rgba(13,19,33,.6)}
-dialog h3{font:800 22px Nunito,sans-serif;margin:0 0 8px;color:var(--blue)}
-dialog p{color:var(--soft);font-size:15px;margin:0 0 10px}
-dialog input{width:100%}
-.row{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 @media(max-width:600px){.total{font-size:40px}#q{width:100%}.search,.addrow label{flex:1 1 100%}.addrow button{flex:1}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -100,7 +88,6 @@ dialog input{width:100%}
     <button class="ghost" id="share">Copy share link</button>
     <button class="ghost" id="reset">Load sample portfolio</button>
     <button class="ghost" id="clear">Clear all</button>
-    <button class="ghost" id="settings">Share prices</button>
   </div>
   <p id="status"></p>
 </div></header>
@@ -108,39 +95,24 @@ dialog input{width:100%}
 <main><div class="wrap">
   <h2>Holdings</h2>
   <div class="scroll"><table>
-    <thead><tr><th>Holding</th><th>Nominal</th><th>Total cost €</th><th>Avg cost €</th><th>Price €</th><th>Value €</th><th>P&amp;L €</th><th>P&amp;L %</th><th>24h</th><th></th></tr></thead>
+    <thead><tr><th>Coin</th><th>Nominal</th><th>Total cost €</th><th>Avg cost €</th><th>Price €</th><th>Value €</th><th>P&amp;L €</th><th>P&amp;L %</th><th>24h</th><th></th></tr></thead>
     <tbody id="rows"></tbody>
   </table></div>
 
   <section class="add" aria-labelledby="addh">
-    <h3 id="addh">Add a holding</h3>
-    <div class="seg" role="group" aria-label="Type"><button type="button" id="tCrypto" aria-pressed="true">Crypto</button><button type="button" id="tStock" aria-pressed="false">Share or ETF</button></div>
-    <div class="addrow" id="cryptoForm">
+    <h3 id="addh">Add a coin</h3>
+    <div class="addrow">
       <div class="search"><label>Search coin<input id="q" placeholder="e.g. Bitcoin, SOL, Chainlink" autocomplete="off"></label><div id="results" hidden></div></div>
       <label>Nominal (how many)<input id="nq" inputmode="decimal" placeholder="e.g. 0.5"></label>
       <label>Total cost € (optional)<input id="nc" inputmode="decimal" placeholder="e.g. 20000"></label>
       <button class="main" id="addBtn">Add coin</button>
     </div>
-    <div class="addrow" id="stockForm" hidden>
-      <label>Ticker<input id="sSym" placeholder="e.g. AAPL, ASML, SAP" autocapitalize="characters"></label>
-      <label>Name (optional)<input id="sName" placeholder="e.g. Apple"></label>
-      <label>Nominal (shares)<input id="sQty" inputmode="decimal" placeholder="e.g. 10"></label>
-      <label>Total cost € (optional)<input id="sCost" inputmode="decimal" placeholder="e.g. 1500"></label>
-      <label>Price € today<input id="sPrice" inputmode="decimal" placeholder="if no live price"></label>
-      <button class="main" id="addStock">Add share</button>
-    </div>
     <p id="picked"></p>
   </section>
 
-  <p class="note">Training tool. Crypto prices are live from CoinGecko; share prices are live from Twelve Data if a key is added, otherwise typed in by hand. Prices can differ slightly from exchanges. Each person's portfolio is saved only in their own browser. Not investment advice.</p>
+  <p class="note">Training tool. Prices are live from CoinGecko and can differ slightly from exchanges. Each person's portfolio is saved only in their own browser. Not investment advice.</p>
 </div></main>
 
-<dialog id="setDlg">
-  <h3>Live share prices</h3>
-  <p>Paste a free API key from Twelve Data (twelvedata.com, "Get free API key"). It covers US and European shares and ETFs, with prices delayed up to 15 minutes. The key is saved only in this browser. Leave it empty to type share prices yourself.</p>
-  <input id="tdKey" placeholder="Twelve Data API key" autocomplete="off" spellcheck="false">
-  <div class="row"><button type="button" id="setCancel">Cancel</button><button type="button" class="main" id="setSave">Save</button></div>
-</dialog>
 <script>
 {
 const COLORS=["#f5c400","#1c3f8f","#a6d93b","#5b8def","#e3a008","#2e5bbf","#ffe066","#8fa9d9","#6f9a1e","#c48a1f","#3f6fd1","#b8c94a"];
@@ -162,18 +134,16 @@ const num=s=>{s=String(s??"").replace(/[€\s,]/g,"");if(s==="")return null;cons
 const signed=v=>(v>=0?"+":"−")+eur(Math.abs(v),0);
 
 let coins=[],prices={},busy=false,picked=null;
-const pk=c=>(c.type==="stock"?"s:":"")+c.id;
-const isS=c=>c.type==="stock";
 function save(){try{localStorage.setItem(KEY,JSON.stringify(coins));localStorage.setItem(PKEY,JSON.stringify(prices))}catch(e){}}
 function load(){
   const m=location.hash.match(/^#p=(.+)$/);
-  if(m){try{const v=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));if(Array.isArray(v)){coins=v.map(c=>({id:String(c[0]),sym:String(c[1]),name:String(c[2]),qty:+c[3]||0,cost:c[4]==null?null:+c[4],...(c[5]==="s"?{type:"stock",mp:c[6]==null?null:+c[6]}:{})}));history.replaceState(null,"",location.pathname);save();status("Shared portfolio loaded.");return}}catch(e){}}
+  if(m){try{const v=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));if(Array.isArray(v)){coins=v.map(c=>({id:String(c[0]),sym:String(c[1]),name:String(c[2]),qty:+c[3]||0,cost:c[4]==null?null:+c[4]}));history.replaceState(null,"",location.pathname);save();status("Shared portfolio loaded.");return}}catch(e){}}
   try{const v=JSON.parse(localStorage.getItem(KEY));coins=Array.isArray(v)?v:SAMPLE.map(c=>({...c}));prices=JSON.parse(localStorage.getItem(PKEY)||"{}")}catch(e){coins=SAMPLE.map(c=>({...c}))}
 }
 function status(t){$("status").textContent=t}
 
 function render(){
-  const rows=coins.map((c,i)=>{const lp=prices[pk(c)];const p=lp||(isS(c)&&c.mp!=null?{eur:c.mp,ch:null,man:true}:{});const val=p.eur!=null?p.eur*c.qty:null;return{...c,i,price:p.eur,ch:p.ch,man:!!p.man,val,pnl:val!=null&&c.cost!=null?val-c.cost:null}}).sort((a,b)=>(b.val??-1)-(a.val??-1));
+  const rows=coins.map((c,i)=>{const p=prices[c.id]||{};const val=p.eur!=null?p.eur*c.qty:null;return{...c,i,price:p.eur,ch:p.ch,val,pnl:val!=null&&c.cost!=null?val-c.cost:null}}).sort((a,b)=>(b.val??-1)-(a.val??-1));
   const total=rows.reduce((a,r)=>a+(r.val||0),0);
   const wc=rows.filter(r=>r.pnl!=null),cost=wc.reduce((a,r)=>a+r.cost,0),pnl=wc.reduce((a,r)=>a+r.pnl,0);
   const day=rows.reduce((a,r)=>a+(r.ch!=null&&r.val?r.val-r.val/(1+r.ch/100):0),0);
@@ -182,39 +152,35 @@ function render(){
     `<div><span>Total cost</span><b>${wc.length?eur(cost,0):"—"}</b></div>`+
     `<div><span>Profit / loss</span><b class="${cls(pnl)}">${wc.length?signed(pnl)+" ("+pc(cost?pnl/cost*100:null)+")":"—"}</b></div>`+
     `<div><span>24h change</span><b class="${cls(day)}">${signed(day)}</b></div>`+
-    (rows.some(isS)?`<div><span>Crypto / Shares</span><b>${eur(rows.filter(r=>!isS(r)).reduce((a,r)=>a+(r.val||0),0),0)} / ${eur(rows.filter(isS).reduce((a,r)=>a+(r.val||0),0),0)}</b></div>`:"")+
-    `<div><span>Holdings</span><b>${coins.length}</b></div>`:"";
+    `<div><span>Coins</span><b>${coins.length}</b></div>`:"";
   $("alloc").innerHTML=rows.map((r,k)=>`<i style="width:${total&&r.val?r.val/total*100:0}%;background:${COLORS[k%COLORS.length]}"></i>`).join("");
   $("legend").innerHTML=rows.map((r,k)=>`<span style="--c:${COLORS[k%COLORS.length]}">${esc(r.sym)} ${total&&r.val?(r.val/total*100).toFixed(1):"0.0"}%</span>`).join("");
   const tb=$("rows");if(tb.contains(document.activeElement))return;
   tb.innerHTML=coins.length?rows.map((r,k)=>`<tr style="--c:${COLORS[k%COLORS.length]}">
-    <td class="coin"><span class="dot"></span>${esc(r.sym)}<span class="badge ${isS(r)?"s":"c"}">${isS(r)?"Share":"Crypto"}</span><small>${esc(r.name)}</small></td>
+    <td class="coin"><span class="dot"></span>${esc(r.sym)}<small>${esc(r.name)}</small></td>
     <td><input data-i="${r.i}" data-f="qty" inputmode="decimal" value="${esc(r.qty)}" aria-label="${esc(r.sym)} nominal"></td>
     <td><input data-i="${r.i}" data-f="cost" inputmode="decimal" value="${r.cost==null?"":esc(r.cost)}" placeholder="—" aria-label="${esc(r.sym)} total cost"></td>
     <td>${r.cost!=null&&r.qty?eur(r.cost/r.qty):"—"}</td>
-    <td>${isS(r)&&!prices[pk(r)]?`<input data-i="${r.i}" data-f="mp" inputmode="decimal" value="${r.mp==null?"":esc(r.mp)}" placeholder="price €" aria-label="${esc(r.sym)} price"><span class="manual">typed price</span>`:eur(r.price)}</td>
+    <td>${eur(r.price)}</td>
     <td class="val">${r.val==null?"—":eur(r.val,0)}</td>
     <td>${r.pnl==null?"—":`<span class="chip ${cls(r.pnl)}">${signed(r.pnl)}</span>`}</td>
     <td>${r.pnl==null?"—":`<span class="chip ${cls(r.pnl)}">${pc(r.pnl/r.cost*100)}</span>`}</td>
     <td>${r.ch==null?"—":`<span class="chip ${cls(r.ch)}">${pc(r.ch)}</span>`}</td>
     <td><button class="x" data-del="${r.i}" aria-label="Delete ${esc(r.sym)}">✕</button></td></tr>`).join("")
-    :`<tr><td colspan="10" class="empty">No holdings yet. Add one below, or load the sample portfolio.</td></tr>`;
+    :`<tr><td colspan="10" class="empty">No coins yet. Add one below, or load the sample portfolio.</td></tr>`;
 }
 
 async function refresh(quiet){
   if(busy||!coins.length){render();return}
   busy=true;$("refresh").disabled=true;if(!quiet)status("Getting live prices…");
   try{
-    const cr=coins.filter(c=>!isS(c));const ids=[...new Set(cr.map(c=>c.id))].join(",");
-    if(cr.length){
+    const ids=[...new Set(coins.map(c=>c.id))].join(",");
     const r=await fetch(`${API}/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=eur&include_24hr_change=true`,{cache:"no-store"});
     if(!r.ok)throw new Error(r.status);
     const j=await r.json();
     for(const [id,v] of Object.entries(j))if(v&&v.eur>0)prices[id]={eur:v.eur,ch:v.eur_24h_change??null};
-    }
-    const sm=await stocks();
     save();render();
-    status("Prices updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})+(sm?". "+sm:""));
+    status("Prices updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
   }catch(e){status(e.message==="429"?"Price service is busy. Try again in a minute.":"Couldn't reach CoinGecko just now. Showing the last prices.")}
   finally{busy=false;$("refresh").disabled=false}
 }
@@ -250,7 +216,7 @@ $("addBtn").onclick=()=>{
 
 /* edits, delete */
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset.f)return;const c=coins[+t.dataset.i];const v=num(t.value);
-  if(t.dataset.f==="qty"){if(v!=null&&v>=0)c.qty=v}else if(t.dataset.f==="mp"){c.mp=v}else c.cost=v;save();t.blur();render();});
+  if(t.dataset.f==="qty"){if(v!=null&&v>=0)c.qty=v}else c.cost=v;save();t.blur();render();});
 let delArm=null;
 $("rows").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;const i=+b.dataset.del;
   if(delArm===i){const c=coins.splice(i,1)[0];delArm=null;save();render();status(`${c.sym} deleted.`)}
@@ -263,51 +229,11 @@ function confirm2(btn,label,fn){if(armed===btn){armed=null;btn.textContent=label
 $("reset").onclick=e=>confirm2(e.currentTarget,"Load sample portfolio",()=>{coins=SAMPLE.map(c=>({...c}));save();render();refresh(true);status("Sample portfolio loaded.")});
 $("clear").onclick=e=>confirm2(e.currentTarget,"Clear all",()=>{coins=[];save();render();status("All coins removed.")});
 $("share").onclick=async()=>{
-  const data=btoa(unescape(encodeURIComponent(JSON.stringify(coins.map(c=>isS(c)?[c.id,c.sym,c.name,c.qty,c.cost,"s",c.mp??null]:[c.id,c.sym,c.name,c.qty,c.cost]))))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify(coins.map(c=>[c.id,c.sym,c.name,c.qty,c.cost]))))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   const url=location.origin+location.pathname+"#p="+data;
   try{await navigator.clipboard.writeText(url);status("Link copied. Anyone who opens it gets their own copy of this portfolio.")}
   catch(e){status("Copy this link: "+url)}
 };
-
-async function stocks(){
-  const st=coins.filter(isS);if(!st.length)return"";
-  let key="";try{key=localStorage.getItem("bw-td-key")||""}catch(e){}
-  for(const c of st)delete prices[pk(c)];
-  if(!key)return"Share prices are typed in by hand (add a key under Share prices for live ones)";
-  try{
-    const syms=[...new Set(st.map(c=>c.id))];
-    const r=await fetch(`https://api.twelvedata.com/quote?symbol=${encodeURIComponent(syms.join(","))}&apikey=${encodeURIComponent(key)}`,{cache:"no-store"});
-    let j=await r.json();
-    if(j&&j.status==="error")return"Share prices: "+String(j.message||"key not accepted").slice(0,120);
-    if(syms.length===1)j={[syms[0]]:j};
-    let fx=null;try{const f=await fetch("https://api.frankfurter.app/latest?from=EUR");fx=(await f.json()).rates||null}catch(e){}
-    const miss=[];
-    for(const s of syms){const q=j[s];
-      if(!q||q.status==="error"||!(+q.close>0)){miss.push(s);continue}
-      let cur=String(q.currency||"USD").toUpperCase(),px=+q.close;
-      if(cur==="GBX"||q.currency==="GBp"){px/=100;cur="GBP"}
-      let eurPx=cur==="EUR"?px:(fx&&fx[cur]?px/fx[cur]:null);
-      if(eurPx==null){miss.push(s);continue}
-      prices["s:"+s]={eur:eurPx,ch:q.percent_change!=null?+q.percent_change:null};
-    }
-    save();
-    return miss.length?"Shares not found: "+miss.join(", ")+" (try adding the exchange, e.g. SAP:XETR)":"";
-  }catch(e){return"Couldn't reach Twelve Data just now"}
-}
-function setType(s){$("tCrypto").setAttribute("aria-pressed",String(!s));$("tStock").setAttribute("aria-pressed",String(s));$("cryptoForm").hidden=s;$("stockForm").hidden=!s;$("picked").textContent="";}
-$("tCrypto").onclick=()=>setType(false);$("tStock").onclick=()=>setType(true);
-$("addStock").onclick=()=>{
-  const sym=$("sSym").value.trim().toUpperCase(),q=num($("sQty").value),c=num($("sCost").value),p=num($("sPrice").value);
-  if(!/^[A-Z0-9.\-:]{1,20}$/.test(sym)){status("Enter the share's ticker, e.g. AAPL or ASML.");$("sSym").focus();return}
-  if(!(q>0)){status("Enter how many shares (the nominal).");$("sQty").focus();return}
-  const ex=coins.find(x=>isS(x)&&x.id===sym);
-  if(ex){ex.qty+=q;if(c!=null)ex.cost=(ex.cost||0)+c;if(p!=null)ex.mp=p;status(sym+": added to the existing holding.")}
-  else{coins.push({type:"stock",id:sym,sym:sym.split(":")[0],name:$("sName").value.trim()||sym,qty:q,cost:c,mp:p});status(sym+" added.")}
-  ["sSym","sName","sQty","sCost","sPrice"].forEach(i=>$(i).value="");save();render();refresh(true);
-};
-$("settings").onclick=()=>{try{$("tdKey").value=localStorage.getItem("bw-td-key")||""}catch(e){}$("setDlg").showModal()};
-$("setCancel").onclick=()=>$("setDlg").close();
-$("setSave").onclick=()=>{const k=$("tdKey").value.trim();try{k?localStorage.setItem("bw-td-key",k):localStorage.removeItem("bw-td-key")}catch(e){}$("setDlg").close();refresh(false)};
 
 load();render();refresh(true);
 setInterval(()=>{if(!document.hidden)refresh(true)},120000);
