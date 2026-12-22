@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Portfolio Tracker – Training</title>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#0d1321">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Training Tracker">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@800;900&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--ink:#0e1a33;--soft:#4d5a73;--line:#d8deea;--navy:#0d1321;--gold:#ffd23f;--lime:#4f7a00;--red:#b42318;--blue:#1c3f8f}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Source Sans 3",system-ui,sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:999px;border:1px solid var(--line);background:#fff;padding:0 18px;font-weight:700;cursor:pointer}
+button.main{background:var(--gold);border-color:var(--gold);color:var(--navy)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input{font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff}
+.wrap{max-width:1100px;margin:0 auto}
+.top{background:var(--navy);color:#eef1f7;padding:calc(env(safe-area-inset-top) + 18px) 18px 20px;border-bottom:6px solid var(--gold);border-radius:0 0 16px 16px}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin:0 0 10px}
+.brand b{font:900 22px Nunito,sans-serif;color:var(--gold)}
+.tag{font-size:13px;font-weight:700;color:var(--navy);background:#a3e635;border-radius:999px;padding:2px 10px}
+.lbl{color:#b9c3d8;font-size:15px;margin:0}
+.total{font:900 46px/1.05 Nunito,sans-serif;margin:4px 0 12px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 26px}
+.kpis span{display:block;color:#b9c3d8;font-size:14px}.kpis b{font-size:19px}
+.up{color:#a6d93b}.dn{color:#ff8a7a}
+.alloc{display:flex;height:12px;border-radius:999px;overflow:hidden;margin:16px 0 8px;background:#24324f}
+.alloc i{display:block;height:100%;border-right:2px solid var(--navy)}
+.legend{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:13px;color:#b9c3d8}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;background:var(--c)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.acts .ghost{background:transparent;color:#eef1f7;border-color:#46557a}
+#status{color:#b9c3d8;font-size:13px;margin:8px 0 0;min-height:20px}
+main{padding:20px 10px 28px}
+h2{font:800 26px/1.1 Nunito,sans-serif;color:var(--blue);display:inline-block;border-bottom:4px solid var(--gold);padding-bottom:4px;margin:0 0 12px 4px}
+.scroll{overflow-x:auto;border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:760px}
+th{background:var(--navy);color:#eef1f7;font-size:13px;font-weight:700;text-align:right;padding:10px 6px;border-bottom:4px solid var(--gold);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px 6px;text-align:right;background:#fff8d6;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:nth-child(even) td{background:#ffd43b}
+td.coin{border-left:5px solid var(--c);font-weight:700}
+td.coin small{display:block;font-weight:400;color:var(--soft);font-size:12px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:6px;box-shadow:0 0 0 1px var(--line)}
+td input{width:110px;text-align:right;padding:5px 8px;background:#fffdf3}
+td.val{font-weight:700;color:var(--blue)}
+.chip{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:600}
+.chip.up{background:#e5f1cf;color:var(--lime)}.chip.dn{background:#fde4e1;color:var(--red)}
+.x{min-height:36px;padding:0 10px;border:none;background:transparent;color:var(--soft)}
+.empty{padding:22px 8px;color:var(--soft);text-align:left!important}
+.add{margin-top:22px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.add h3{font:800 20px Nunito,sans-serif;margin:0 0 10px;color:var(--blue)}
+.addrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.addrow label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--soft)}
+.search{position:relative}
+#q{width:240px}
+#results{position:absolute;z-index:5;top:100%;left:0;right:0;background:#fff;border:1px solid var(--line);border-radius:10px;margin-top:4px;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(13,19,33,.15)}
+#results button{display:flex;gap:8px;align-items:center;width:100%;border:0;border-radius:0;justify-content:flex-start;font-weight:600;min-height:44px;text-align:left}
+#results button:hover,#results button:focus{background:#fff8d6}
+#results img{width:20px;height:20px;border-radius:50%}
+#results small{color:var(--soft);font-weight:400}
+#picked{font-weight:700;color:var(--blue);min-height:24px}
+.note{color:var(--soft);font-size:13px;margin:14px 4px 0}
+@media(max-width:600px){.total{font-size:40px}#q{width:100%}.search,.addrow label{flex:1 1 100%}.addrow button{flex:1}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <p class="brand"><b>Bridgewise Digital</b><span class="tag">Training tracker</span></p>
+  <p class="lbl">Portfolio value, in euros</p>
+  <div class="total" id="total">—</div>
+  <div class="kpis" id="kpis"></div>
+  <div class="alloc" id="alloc"></div>
+  <div class="legend" id="legend"></div>
+  <div class="acts">
+    <button class="main" id="refresh">Refresh prices</button>
+    <button class="ghost" id="share">Copy share link</button>
+    <button class="ghost" id="reset">Load sample portfolio</button>
+    <button class="ghost" id="clear">Clear all</button>
+  </div>
+  <p id="status"></p>
+</div></header>
+
+<main><div class="wrap">
+  <h2>Holdings</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Coin</th><th>Nominal</th><th>Total cost €</th><th>Avg cost €</th><th>Price €</th><th>Value €</th><th>P&amp;L €</th><th>P&amp;L %</th><th>24h</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+
+  <section class="add" aria-labelledby="addh">
+    <h3 id="addh">Add a coin</h3>
+    <div class="addrow">
+      <div class="search"><label>Search coin<input id="q" placeholder="e.g. Bitcoin, SOL, Chainlink" autocomplete="off"></label><div id="results" hidden></div></div>
+      <label>Nominal (how many)<input id="nq" inputmode="decimal" placeholder="e.g. 0.5"></label>
+      <label>Total cost € (optional)<input id="nc" inputmode="decimal" placeholder="e.g. 20000"></label>
+      <button class="main" id="addBtn">Add coin</button>
+    </div>
+    <p id="picked"></p>
+  </section>
+
+  <p class="note">Training tool. Prices are live from CoinGecko and can differ slightly from exchanges. Each person's portfolio is saved only in their own browser. Not investment advice.</p>
+</div></main>
+
+<script>
+{
+const COLORS=["#f5c400","#1c3f8f","#a6d93b","#5b8def","#e3a008","#2e5bbf","#ffe066","#8fa9d9","#6f9a1e","#c48a1f","#3f6fd1","#b8c94a"];
+const SAMPLE=[
+  {id:"bitcoin",sym:"BTC",name:"Bitcoin",qty:0.25,cost:8000},
+  {id:"ethereum",sym:"ETH",name:"Ethereum",qty:4,cost:9000},
+  {id:"solana",sym:"SOL",name:"Solana",qty:60,cost:6000},
+  {id:"ripple",sym:"XRP",name:"XRP",qty:3000,cost:1200},
+  {id:"sui",sym:"SUI",name:"Sui",qty:5000,cost:4000},
+  {id:"chainlink",sym:"LINK",name:"Chainlink",qty:100,cost:1500}
+];
+const KEY="bw-training-portfolio",PKEY="bw-training-prices",API="https://api.coingecko.com/api/v3";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const eur=(v,d)=>v==null||isNaN(v)?"—":(d==null&&v>0&&v<0.001)?"€"+v.toPrecision(4):"€"+v.toLocaleString("en-GB",{minimumFractionDigits:d??(v<1?4:v<100?2:0),maximumFractionDigits:d??(v<1?4:v<100?2:0)});
+const pc=v=>v==null||isNaN(v)||!isFinite(v)?"—":(v>0?"+":"")+v.toFixed(2)+"%";
+const cls=v=>v>0?"up":v<0?"dn":"";
+const num=s=>{s=String(s??"").replace(/[€\s,]/g,"");if(s==="")return null;const n=parseFloat(s);return isNaN(n)?null:n};
+const signed=v=>(v>=0?"+":"−")+eur(Math.abs(v),0);
+
+let coins=[],prices={},busy=false,picked=null;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(coins));localStorage.setItem(PKEY,JSON.stringify(prices))}catch(e){}}
+function load(){
+  const m=location.hash.match(/^#p=(.+)$/);
+  if(m){try{const v=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")))));if(Array.isArray(v)){coins=v.map(c=>({id:String(c[0]),sym:String(c[1]),name:String(c[2]),qty:+c[3]||0,cost:c[4]==null?null:+c[4]}));history.replaceState(null,"",location.pathname);save();status("Shared portfolio loaded.");return}}catch(e){}}
+  try{const v=JSON.parse(localStorage.getItem(KEY));coins=Array.isArray(v)?v:SAMPLE.map(c=>({...c}));prices=JSON.parse(localStorage.getItem(PKEY)||"{}")}catch(e){coins=SAMPLE.map(c=>({...c}))}
+}
+function status(t){$("status").textContent=t}
+
+function render(){
+  const rows=coins.map((c,i)=>{const p=prices[c.id]||{};const val=p.eur!=null?p.eur*c.qty:null;return{...c,i,price:p.eur,ch:p.ch,val,pnl:val!=null&&c.cost!=null?val-c.cost:null}}).sort((a,b)=>(b.val??-1)-(a.val??-1));
+  const total=rows.reduce((a,r)=>a+(r.val||0),0);
+  const wc=rows.filter(r=>r.pnl!=null),cost=wc.reduce((a,r)=>a+r.cost,0),pnl=wc.reduce((a,r)=>a+r.pnl,0);
+  const day=rows.reduce((a,r)=>a+(r.ch!=null&&r.val?r.val-r.val/(1+r.ch/100):0),0);
+  $("total").textContent=coins.length?eur(total,0):"€0";
+  $("kpis").innerHTML=coins.length?
+    `<div><span>Total cost</span><b>${wc.length?eur(cost,0):"—"}</b></div>`+
+    `<div><span>Profit / loss</span><b class="${cls(pnl)}">${wc.length?signed(pnl)+" ("+pc(cost?pnl/cost*100:null)+")":"—"}</b></div>`+
+    `<div><span>24h change</span><b class="${cls(day)}">${signed(day)}</b></div>`+
+    `<div><span>Coins</span><b>${coins.length}</b></div>`:"";
+  $("alloc").innerHTML=rows.map((r,k)=>`<i style="width:${total&&r.val?r.val/total*100:0}%;background:${COLORS[k%COLORS.length]}"></i>`).join("");
+  $("legend").innerHTML=rows.map((r,k)=>`<span style="--c:${COLORS[k%COLORS.length]}">${esc(r.sym)} ${total&&r.val?(r.val/total*100).toFixed(1):"0.0"}%</span>`).join("");
+  const tb=$("rows");if(tb.contains(document.activeElement))return;
+  tb.innerHTML=coins.length?rows.map((r,k)=>`<tr style="--c:${COLORS[k%COLORS.length]}">
+    <td class="coin"><span class="dot"></span>${esc(r.sym)}<small>${esc(r.name)}</small></td>
+    <td><input data-i="${r.i}" data-f="qty" inputmode="decimal" value="${esc(r.qty)}" aria-label="${esc(r.sym)} nominal"></td>
+    <td><input data-i="${r.i}" data-f="cost" inputmode="decimal" value="${r.cost==null?"":esc(r.cost)}" placeholder="—" aria-label="${esc(r.sym)} total cost"></td>
+    <td>${r.cost!=null&&r.qty?eur(r.cost/r.qty):"—"}</td>
+    <td>${eur(r.price)}</td>
+    <td class="val">${r.val==null?"—":eur(r.val,0)}</td>
+    <td>${r.pnl==null?"—":`<span class="chip ${cls(r.pnl)}">${signed(r.pnl)}</span>`}</td>
+    <td>${r.pnl==null?"—":`<span class="chip ${cls(r.pnl)}">${pc(r.pnl/r.cost*100)}</span>`}</td>
+    <td>${r.ch==null?"—":`<span class="chip ${cls(r.ch)}">${pc(r.ch)}</span>`}</td>
+    <td><button class="x" data-del="${r.i}" aria-label="Delete ${esc(r.sym)}">✕</button></td></tr>`).join("")
+    :`<tr><td colspan="10" class="empty">No coins yet. Add one below, or load the sample portfolio.</td></tr>`;
+}
+
+async function refresh(quiet){
+  if(busy||!coins.length){render();return}
+  busy=true;$("refresh").disabled=true;if(!quiet)status("Getting live prices…");
+  try{
+    const ids=[...new Set(coins.map(c=>c.id))].join(",");
+    const r=await fetch(`${API}/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=eur&include_24hr_change=true`,{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    for(const [id,v] of Object.entries(j))if(v&&v.eur>0)prices[id]={eur:v.eur,ch:v.eur_24h_change??null};
+    save();render();
+    status("Prices updated "+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}));
+  }catch(e){status(e.message==="429"?"Price service is busy. Try again in a minute.":"Couldn't reach CoinGecko just now. Showing the last prices.")}
+  finally{busy=false;$("refresh").disabled=false}
+}
+
+/* search */
+let st=null,ctl=null;
+$("q").addEventListener("input",()=>{
+  picked=null;$("picked").textContent="";clearTimeout(st);const q=$("q").value.trim();
+  if(q.length<2){$("results").hidden=true;return}
+  st=setTimeout(async()=>{
+    ctl?.abort();ctl=new AbortController();
+    try{
+      const r=await fetch(`${API}/search?query=${encodeURIComponent(q)}`,{signal:ctl.signal});const j=await r.json();
+      const list=(j.coins||[]).slice(0,8);
+      $("results").innerHTML=list.length?list.map(c=>`<button type="button" data-id="${esc(c.id)}" data-sym="${esc(String(c.symbol).toUpperCase())}" data-name="${esc(c.name)}">${/^https:\/\//.test(c.thumb||"")?`<img src="${esc(c.thumb)}" alt="">`:""}${esc(c.name)} <small>${esc(String(c.symbol).toUpperCase())}${c.market_cap_rank?" · #"+esc(c.market_cap_rank):""}</small></button>`).join(""):`<p style="margin:10px">No coins found.</p>`;
+      $("results").hidden=false;
+    }catch(e){if(e.name!=="AbortError"){$("results").innerHTML=`<p style="margin:10px">Search unavailable right now.</p>`;$("results").hidden=false}}
+  },300);
+});
+$("results").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(!b)return;
+  picked={id:b.dataset.id,sym:b.dataset.sym,name:b.dataset.name};$("q").value=picked.name;$("results").hidden=true;
+  $("picked").textContent=`Selected: ${picked.name} (${picked.sym})`;$("nq").focus();});
+document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("results").hidden=true});
+$("addBtn").onclick=()=>{
+  const q=num($("nq").value),c=num($("nc").value);
+  if(!picked){status("Search for a coin and pick it from the list first.");$("q").focus();return}
+  if(!(q>0)){status("Enter how many coins (the nominal).");$("nq").focus();return}
+  const ex=coins.find(x=>x.id===picked.id);
+  if(ex){ex.qty+=q;if(c!=null)ex.cost=(ex.cost||0)+c;status(`${picked.sym}: added to the existing holding.`)}
+  else{coins.push({...picked,qty:q,cost:c});status(`${picked.sym} added.`)}
+  picked=null;$("q").value=$("nq").value=$("nc").value="";$("picked").textContent="";save();render();refresh(true);
+};
+
+/* edits, delete */
+document.addEventListener("change",e=>{const t=e.target;if(!t.dataset.f)return;const c=coins[+t.dataset.i];const v=num(t.value);
+  if(t.dataset.f==="qty"){if(v!=null&&v>=0)c.qty=v}else c.cost=v;save();t.blur();render();});
+let delArm=null;
+$("rows").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b)return;const i=+b.dataset.del;
+  if(delArm===i){const c=coins.splice(i,1)[0];delArm=null;save();render();status(`${c.sym} deleted.`)}
+  else{delArm=i;b.textContent="Delete?";setTimeout(()=>{if(delArm===i){delArm=null;render()}},3000)}});
+
+/* buttons */
+$("refresh").onclick=()=>refresh(false);
+let armed=null;
+function confirm2(btn,label,fn){if(armed===btn){armed=null;btn.textContent=label;fn()}else{armed=btn;const t=btn.textContent;btn.textContent="Tap again to confirm";setTimeout(()=>{if(armed===btn){armed=null;btn.textContent=t}},3000)}}
+$("reset").onclick=e=>confirm2(e.currentTarget,"Load sample portfolio",()=>{coins=SAMPLE.map(c=>({...c}));save();render();refresh(true);status("Sample portfolio loaded.")});
+$("clear").onclick=e=>confirm2(e.currentTarget,"Clear all",()=>{coins=[];save();render();status("All coins removed.")});
+$("share").onclick=async()=>{
+  const data=btoa(unescape(encodeURIComponent(JSON.stringify(coins.map(c=>[c.id,c.sym,c.name,c.qty,c.cost]))))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  const url=location.origin+location.pathname+"#p="+data;
+  try{await navigator.clipboard.writeText(url);status("Link copied. Anyone who opens it gets their own copy of this portfolio.")}
+  catch(e){status("Copy this link: "+url)}
+};
+
+load();render();refresh(true);
+setInterval(()=>{if(!document.hidden)refresh(true)},120000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh(true)});
+}
+</script>
+</body>
+</html>
